@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Faktura — GCC Invoice Portal</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.31.0/iconfont/tabler-icons.min.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes barGrow{from{width:0}to{width:var(--bw)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateY(-8px)}}
+@keyframes modalIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+*:focus-visible{outline:2px solid #B8922A;outline-offset:2px;border-radius:3px}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0F1F3D;--navy2:#162d55;
+  --gold:#C9A84C;--gold-text:#8A6D1E;--gold-text-dark:#7A5E10;
+  --gold-bg:rgba(201,168,76,.08);--gold-bd:rgba(201,168,76,.25);
+  --ar:'IBM Plex Sans Arabic',sans-serif;--en:'Inter',sans-serif;
+  --p:#ffffff;--s:#F5F4F1;--b:#E8E6E1;--bm:#D4D0C8;
+  --t:#1A1A1A;--tm:#5C5750;--th:#9A9590;
+  --ok-bg:#E1F5EE;--ok-t:#085041;--ok-bd:#9FE1CB;
+  --warn-bg:#FAEEDA;--warn-t:#633806;--warn-bd:#F5C87A;
+  --err-bg:#FCEBEB;--err-t:#791F1F;--err-bd:#F7C1C1;
+  --info-bg:#EEF3FB;--info-t:#1A3A6B;--info-bd:#B0C8F0;
+  --br-sm:4px;--br-md:7px;--br-lg:10px;
+}
+html,body{height:100%;margin:0;font-family:var(--en)}
+.app{background:var(--s);min-height:100vh;display:flex;flex-direction:column}
+.app.rtl{font-family:var(--ar);direction:rtl}
+.app.rtl .sidebar{border-right:none;border-left:0.5px solid var(--b);order:2}
+.app.rtl .main{order:1}
+.app.rtl .sb-item{border-right:none;border-left:2.5px solid transparent;text-align:right;font-family:var(--ar)}
+.app.rtl .sb-item.on{border-right-color:transparent;border-left-color:var(--gold)}
+.app.rtl .sb-ar{display:none}.app.rtl .sb-en-label{display:none}
+.app.rtl input,.app.rtl textarea,.app.rtl select{direction:rtl;text-align:right;font-family:var(--ar)}
+
+/* TOPBAR */
+.topbar{background:var(--navy);height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.tb-left{display:flex;align-items:center;gap:10px}
+.logo-wrap{position:relative;width:32px;height:32px;flex-shrink:0}
+.logo-glyph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--ar);font-size:13px;font-weight:500;color:var(--navy)}
+.brand-text .b-en{font-size:13px;font-weight:500;color:#fff}
+.brand-text .b-ar{font-family:var(--ar);font-size:9px;color:rgba(255,255,255,.45);display:block}
+.brand-text .b-tag{font-size:8px;color:rgba(255,255,255,.25);letter-spacing:.06em;text-transform:uppercase}
+.tb-right{display:flex;align-items:center;gap:10px}
+.lang-tog{display:flex;border:0.5px solid rgba(255,255,255,.25);border-radius:6px;overflow:hidden}
+.lt{padding:3px 10px;font-size:10px;font-weight:500;cursor:pointer;border:none;background:transparent;color:rgba(255,255,255,.55);transition:all .15s}
+.lt.on{background:var(--gold);color:var(--navy)}
+.tb-notif{position:relative;cursor:pointer;color:rgba(255,255,255,.65);font-size:18px;background:none;border:none;padding:2px}
+.ndot{position:absolute;top:-2px;right:-2px;width:7px;height:7px;border-radius:50%;background:#E24B4A;border:1.5px solid var(--navy)}
+.tb-av{width:28px;height:28px;border-radius:50%;background:var(--gold-bg);border:1.5px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:var(--gold)}
+.goldbar{height:3px;background:var(--gold);flex-shrink:0}
+
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:192px 1fr;flex:1;overflow:hidden;min-height:0}
+.sidebar{background:var(--p);border-right:0.5px solid var(--b);padding:14px 0;display:flex;flex-direction:column;overflow-y:auto}
+.sb-welcome{padding:8px 14px 10px;border-bottom:0.5px solid var(--b);margin-bottom:6px}
+.sb-user{font-size:11px;color:var(--t)}
+.sb-sec{font-size:9px;font-weight:500;letter-spacing:.07em;color:var(--th);text-transform:uppercase;padding:10px 14px 4px}
+.sb-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 14px;cursor:pointer;font-size:11px;color:var(--tm);border:none;border-right:2.5px solid transparent;border-left:2.5px solid transparent;background:transparent;text-align:left;transition:all .12s;font-family:var(--en)}
+.sb-item:hover{background:var(--s);color:var(--t)}
+.sb-item.on{color:var(--navy);font-weight:500;border-right-color:var(--gold);background:var(--gold-bg)}
+.sb-item i{font-size:15px;flex-shrink:0}
+.sb-ar{font-family:var(--ar);font-size:9px;color:var(--th);margin-right:auto;margin-left:2px}
+.sb-badge{font-size:9px;font-weight:600;padding:1px 5px;border-radius:9px;background:var(--err-bg);color:var(--err-t)}
+.sb-div{height:0.5px;background:var(--b);margin:6px 14px}
+.sb-bottom{margin-top:auto}
+.main{background:var(--s);padding:16px;overflow-y:auto;min-width:0}
+.screen{display:none;animation:fadeIn .2s ease-out}
+.screen.on{display:block}
+
+/* PAGE HEADER */
+.ph{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.ph-title{font-size:15px;font-weight:500;color:var(--t)}
+.ph-ar{font-family:var(--ar);font-size:11px;color:var(--tm);display:block;margin-top:2px}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.mc{background:var(--p);border:0.5px solid var(--b);border-radius:var(--br-md);padding:11px 13px}
+.mc-lbl{font-size:10px;color:var(--tm)}
+.mc-ar{font-family:var(--ar);font-size:9px;color:var(--th);display:block}
+.mc-val{font-size:20px;font-weight:500;color:var(--t);line-height:1;margin-top:3px}
+.mc-sub{font-size:10px;margin-top:2px}
+
+/* CARDS */
+.card{background:var(--p);border:0.5px solid var(--b);border-radius:var(--br-lg);margin-bottom:10px;overflow:hidden}
+.card-hd{padding:10px 14px;border-bottom:0.5px solid var(--b);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.card-title{font-size:12px;font-weight:500;color:var(--t)}
+.card-ar{font-family:var(--ar);font-size:10px;color:var(--tm)}
+.card-body{padding:12px 14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+
+/* DOC ROWS */
+.doc-row{display:flex;align-items:center;padding:8px 12px;border-bottom:0.5px solid var(--b);gap:8px;cursor:pointer}
+.doc-row:last-child{border-bottom:none}
+.doc-row:hover{background:var(--s)}
+.dr-bar{width:3px;height:32px;flex-shrink:0;border-radius:2px}
+.dr-info{flex:1;min-width:0}
+.dr-id{font-size:11px;font-weight:500;color:var(--t)}
+.dr-client{font-size:10px;color:var(--tm)}
+.dr-meta{font-size:9px;color:var(--th);margin-top:1px}
+.dr-amt{font-size:11px;font-weight:500;color:var(--t);min-width:64px;text-align:right}
+
+/* CHIPS */
+.chip{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:500;padding:2px 7px;border-radius:20px}
+.ch-ok{background:var(--ok-bg);color:var(--ok-t)}
+.ch-warn{background:var(--warn-bg);color:var(--warn-t)}
+.ch-danger{background:var(--err-bg);color:var(--err-t)}
+.ch-info{background:var(--info-bg);color:var(--info-t)}
+.ch-muted{background:var(--s);color:var(--tm);border:0.5px solid var(--b)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:var(--br-md);font-size:11px;font-weight:500;cursor:pointer;border:0.5px solid var(--bm);background:var(--p);color:var(--tm);transition:all .15s;font-family:var(--en)}
+.app.rtl .btn{font-family:var(--ar)}
+.btn:hover{background:var(--s)}
+.btn:focus-visible{outline:2px solid var(--gold-text);outline-offset:2px}
+.btn i{font-size:13px}
+.btn.navy{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.navy:hover{background:var(--navy2)}
+.btn.gold{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:500}
+.btn.gold:hover{background:#b8943f}
+.btn.wa{background:#25D366;color:#fff;border-color:#25D366}
+.btn.wa:hover{background:#1da850}
+.btn.danger{background:var(--err-bg);color:var(--err-t);border-color:var(--err-bd)}
+.btn.sm{padding:4px 9px;font-size:10px}
+.btn.lg{padding:9px 18px;font-size:12px}
+.btn-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* BARS */
+.bar-row{display:flex;align-items:center;gap:8px;padding:4px 0}
+.bar-lbl{font-size:11px;color:var(--tm);min-width:80px;flex-shrink:0}
+.bar-track{flex:1;height:5px;background:var(--s);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;width:0}
+.bar-val{font-size:11px;font-weight:500;color:var(--t);min-width:30px;text-align:right}
+
+/* EMPTY / LOADING */
+.empty-state{padding:32px;text-align:center}
+.empty-icon{font-size:32px;display:block;margin-bottom:8px;color:var(--th)}
+.empty-title{font-size:13px;font-weight:500;color:var(--tm);margin-bottom:4px}
+.empty-ar{font-family:var(--ar);font-size:11px;color:var(--th);display:block;margin-top:3px}
+
+/* FORMS */
+.input{width:100%;padding:7px 10px;border:0.5px solid var(--bm);border-radius:var(--br-md);background:var(--p);color:var(--t);font-size:11px;font-family:var(--en);outline:none;transition:border-color .15s}
+.input:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(201,168,76,.1)}
+.input.err{border-color:var(--err-t)}
+.app.rtl .input{font-family:var(--ar);direction:rtl;text-align:right}
+textarea.input{resize:vertical;min-height:60px}
+.select{width:100%;padding:6px 10px;border:0.5px solid var(--bm);border-radius:var(--br-md);background:var(--p);color:var(--t);font-size:11px;font-family:var(--en);outline:none;transition:border-color .15s}
+.select:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(201,168,76,.1)}
+.field{margin-bottom:9px}
+.flabel{font-size:10px;color:var(--tm);margin-bottom:3px;display:block}
+.field-err{font-size:10px;color:var(--err-t);margin-top:3px}
+
+/* MODAL */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--p);border-radius:var(--br-lg);width:100%;max-width:640px;max-height:90vh;display:flex;flex-direction:column;animation:modalIn .2s ease-out;box-shadow:0 8px 40px rgba(0,0,0,.18)}
+.modal.wide{max-width:780px}
+.modal-hd{padding:14px 16px;border-bottom:0.5px solid var(--b);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.modal-title{font-size:13px;font-weight:500;color:var(--t)}
+.modal-ar{font-family:var(--ar);font-size:10px;color:var(--tm)}
+.modal-close{background:none;border:none;cursor:pointer;color:var(--th);font-size:18px;padding:2px;line-height:1}
+.modal-body{padding:16px;overflow-y:auto;flex:1}
+.modal-ft{padding:12px 16px;border-top:0.5px solid var(--b);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0;flex-wrap:wrap}
+
+/* QUOTATION LINE ITEMS */
+.line-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px}
+.line-table th{background:var(--s);padding:6px 8px;text-align:left;font-weight:500;color:var(--tm);border-bottom:0.5px solid var(--b);font-size:10px}
+.app.rtl .line-table th{text-align:right}
+.line-table td{padding:5px 4px;vertical-align:middle;border-bottom:0.5px solid var(--b)}
+.line-table tr:last-child td{border-bottom:none}
+.line-table .input{padding:5px 7px;font-size:11px}
+.line-num{width:36px;text-align:center;font-size:10px;color:var(--th)}
+.totals-box{background:var(--s);border-radius:var(--br-md);padding:10px 14px;font-size:11px;display:flex;flex-direction:column;gap:5px}
+.tot-row{display:flex;justify-content:space-between;align-items:center}
+.tot-row.grand{font-size:13px;font-weight:500;color:var(--navy);border-top:0.5px solid var(--b);padding-top:6px;margin-top:3px}
+
+/* CLIENTS GRID */
+.cc-card{background:var(--p);border:0.5px solid var(--b);border-radius:var(--br-md);padding:11px 13px;display:flex;flex-direction:column;gap:7px}
+.cc-av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex-shrink:0}
+.cc-name{font-size:12px;font-weight:500;color:var(--t)}
+.cc-name-ar{font-family:var(--ar);font-size:10px;color:var(--tm)}
+.cc-det{font-size:10px;color:var(--th);display:flex;align-items:center;gap:4px}
+
+/* ONBOARDING */
+.onb-prog{display:flex;align-items:center;gap:4px;margin-bottom:12px}
+.onb-dot{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;cursor:pointer;transition:all .2s;flex-shrink:0;border:0.5px solid var(--b);background:none}
+.onb-line{flex:1;height:1.5px;background:var(--b)}
+.onb-line.done{background:var(--navy)}
+.onb-card{background:var(--gold-bg);border:0.5px solid var(--gold-bd);border-radius:var(--br-lg);padding:14px 16px;margin-bottom:10px;animation:fadeIn .2s ease-out}
+.onb-step-lbl{font-size:9px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-text-dark);margin-bottom:3px}
+.onb-title{font-size:13px;font-weight:500;color:var(--navy)}
+.onb-title-ar{font-family:var(--ar);font-size:11px;color:#633806;display:block;margin-top:2px}
+.onb-body{font-size:11px;color:var(--tm);line-height:1.65;margin-top:8px}
+.onb-body-ar{font-family:var(--ar);font-size:10px;color:var(--th);direction:rtl;text-align:right;margin-top:6px;padding-top:6px;border-top:0.5px solid var(--gold-bd);line-height:1.75;display:block}
+.onb-tip{background:rgba(201,168,76,.15);border-radius:var(--br-md);padding:7px 10px;display:flex;gap:6px;align-items:flex-start;margin-top:8px;font-size:10px;color:#633806;line-height:1.5}
+.onb-icon{width:38px;height:38px;border-radius:var(--br-md);background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.cl-item{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:11px;color:var(--t);cursor:pointer;border-bottom:0.5px solid var(--b);background:none;border-left:none;border-right:none;border-top:none;width:100%;text-align:left}
+.app.rtl .cl-item{text-align:right}
+.cl-item:last-child{border-bottom:none}
+.cl-chk{width:16px;height:16px;border-radius:3px;border:0.5px solid var(--bm);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;background:var(--p)}
+.cl-chk.done{background:var(--navy);border-color:var(--navy);color:#fff}
+.rstat{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--p);border:0.5px solid var(--b);border-radius:var(--br-md)}
+.rs-lbl{font-size:10px;color:var(--tm)}
+.rs-ar{font-family:var(--ar);font-size:9px;color:var(--th);display:block}
+.rs-val{font-size:18px;font-weight:500;color:var(--t);line-height:1;margin-top:3px}
+
+/* PORTAL LINK */
+.portal-box{background:var(--gold-bg);border:0.5px solid var(--gold-bd);border-radius:var(--br-md);padding:12px 14px}
+.portal-link{font-size:10px;font-family:monospace;color:var(--navy);word-break:break-all;margin:6px 0}
+.wa-preview{background:#E7FDE5;border:0.5px solid #A8E5A0;border-radius:var(--br-md);padding:10px 12px;font-size:11px;color:#1a3a1a;line-height:1.65;margin-top:8px;font-family:var(--en)}
+
+/* INVOICE DETAIL */
+.inv-hd-box{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);border-radius:var(--br-lg);padding:16px;color:#fff;margin-bottom:10px}
+.inv-hd-id{font-size:18px;font-weight:500}
+.inv-hd-sub{font-size:10px;opacity:.6;margin-top:2px}
+.qr-box{width:52px;height:52px;background:#fff;border-radius:var(--br-sm);display:flex;align-items:center;justify-content:center;font-size:8px;color:var(--navy);text-align:center;padding:4px;line-height:1.3;font-weight:500}
+
+/* TOAST */
+.toast-area{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;min-width:280px;max-width:400px}
+.toast{background:var(--p);border:0.5px solid var(--b);border-radius:var(--br-md);padding:9px 13px;display:flex;align-items:center;gap:9px;font-size:11px;margin-bottom:7px;animation:toastIn .25s ease-out;box-shadow:0 4px 16px rgba(0,0,0,.1)}
+.toast.ok{border-color:var(--ok-bd);background:var(--ok-bg)}
+.toast.ok .toast-txt{color:var(--ok-t)}
+.toast.err{border-color:var(--err-bd);background:var(--err-bg)}
+.toast.err .toast-txt{color:var(--err-t)}
+.toast.removing{animation:toastOut .2s ease-in forwards}
+.toast-txt{flex:1;color:var(--t)}
+.toast-close{background:none;border:none;cursor:pointer;color:var(--th);font-size:14px;padding:0}
+
+/* MISC */
+.csrf-info{font-size:10px;color:var(--ok-t);background:var(--ok-bg);border-radius:var(--br-md);padding:5px 9px;display:inline-flex;align-items:center;gap:4px}
+.sr-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.divider{height:0.5px;background:var(--b);margin:10px 0}
+.tag{display:inline-flex;align-items:center;gap:3px;font-size:9px;padding:2px 6px;border-radius:3px;background:var(--s);color:var(--tm);border:0.5px solid var(--b)}
+
+@media(max-width:600px){
+  .layout{grid-template-columns:1fr}.sidebar{display:none}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .two,.three{grid-template-columns:1fr}
+  .modal{max-width:100%;max-height:95vh}
+}
+</style>
+</head>
+<body>
+<div id="aria-live" class="sr-live" aria-live="polite" aria-atomic="true" role="status"></div>
+<div class="toast-area" id="toast-area"></div>
+<!-- MODALS -->
+<div id="modal-area"></div>
+
+<div class="app" id="app" lang="en" dir="ltr">
+<div class="topbar">
+  <div class="tb-left">
+    <div class="logo-wrap" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="32" height="32" fill="none"><path d="M16 2L29 9.5V22.5L16 30L3 22.5V9.5L16 2Z" fill="#C9A84C"/></svg>
+      <div class="logo-glyph">ف</div>
+    </div>
+    <div class="brand-text">
+      <span class="b-en">Faktura</span>
+      <span class="b-ar">فكتورا</span>
+      <span class="b-tag">GCC Invoice Portal</span>
+    </div>
+  </div>
+  <div class="tb-right">
+    <div class="lang-tog" role="group" aria-label="Select language">
+      <button class="lt on" id="lt-en" onclick="setLang('en')" aria-pressed="true">EN</button>
+      <button class="lt" id="lt-ar" onclick="setLang('ar')" aria-pressed="false">عر</button>
+    </div>
+    <button class="tb-notif" onclick="nav('onboarding')" aria-label="Onboarding">
+      <i class="ti ti-bell"></i><div class="ndot"></div>
+    </button>
+    <div class="tb-av">AM</div>
+  </div>
+</div>
+<div class="goldbar"></div>
+
+<div class="layout">
+<nav class="sidebar" aria-label="Main navigation">
+  <div class="sb-welcome"><div class="sb-user" id="sb-greet">Welcome, Ahmed</div></div>
+  <div class="sb-sec" id="sb-main-lbl">Main</div>
+  <button class="sb-item on" id="sbi-dashboard" onclick="nav('dashboard')" aria-current="page"><i class="ti ti-layout-dashboard"></i><span class="sb-en-label" id="sbl-dash">Dashboard</span><span class="sb-ar">لوحة التحكم</span></button>
+  <button class="sb-item" id="sbi-quotations" onclick="nav('quotations')"><i class="ti ti-file-description"></i><span class="sb-en-label" id="sbl-quot">Quotations</span><span class="sb-badge" id="quot-badge">5</span><span class="sb-ar">العروض</span></button>
+  <button class="sb-item" id="sbi-invoices" onclick="nav('invoices')"><i class="ti ti-file-invoice"></i><span class="sb-en-label" id="sbl-inv">Invoices</span><span class="sb-ar">الفواتير</span></button>
+  <button class="sb-item" id="sbi-clients" onclick="nav('clients')"><i class="ti ti-users"></i><span class="sb-en-label" id="sbl-cli">Clients</span><span class="sb-ar">العملاء</span></button>
+  <div class="sb-div"></div>
+  <div class="sb-sec" id="sb-tools-lbl">Tools</div>
+  <button class="sb-item" id="sbi-reports" onclick="nav('reports')"><i class="ti ti-chart-bar"></i><span class="sb-en-label" id="sbl-rep">Reports</span><span class="sb-ar">التقارير</span></button>
+  <button class="sb-item" id="sbi-onboarding" onclick="nav('onboarding')"><i class="ti ti-rocket"></i><span class="sb-en-label" id="sbl-onb">Get started</span><span class="sb-ar">ابدأ الآن</span></button>
+  <div class="sb-bottom">
+    <div class="sb-div"></div>
+    <button class="sb-item" id="sbi-settings" onclick="nav('settings')"><i class="ti ti-settings"></i><span class="sb-en-label" id="sbl-set">Settings</span><span class="sb-ar">الإعدادات</span></button>
+  </div>
+</nav>
+
+<main class="main" id="main-content">
+
+<!-- ── DASHBOARD ─────────────────────────────────────────── -->
+<div id="scr-dashboard" class="screen on">
+  <div class="ph">
+    <div><h1 class="ph-title" id="dash-h">Good morning, Ahmed</h1><span class="ph-ar" id="dash-ar">صباح الخير · الأربعاء ١٢ يونيو ٢٠٢٤</span></div>
+    <button class="btn navy" onclick="openNewQuotation()"><i class="ti ti-plus"></i><span id="btn-nq">New quotation</span></button>
+  </div>
+  <div class="metrics">
+    <div class="mc"><div class="mc-lbl">Pipeline<span class="mc-ar">خط الأعمال</span></div><div class="mc-val" id="dash-pipeline">—</div><div class="mc-sub" style="color:var(--ok-t)">+18% MoM</div></div>
+    <div class="mc"><div class="mc-lbl">Pending<span class="mc-ar">قيد الانتظار</span></div><div class="mc-val" id="dash-pending">—</div><div class="mc-sub" style="color:var(--warn-t)" id="dash-overdue"></div></div>
+    <div class="mc"><div class="mc-lbl">Approved<span class="mc-ar">معتمدة</span></div><div class="mc-val" id="dash-approved">—</div><div class="mc-sub" style="color:var(--ok-t)" id="dash-rate"></div></div>
+    <div class="mc"><div class="mc-lbl">Avg. response<span class="mc-ar">متوسط الرد</span></div><div class="mc-val">1.8d</div><div class="mc-sub" style="color:var(--ok-t)">↓ 0.6d</div></div>
+  </div>
+  <div class="two">
+    <div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title" id="lbl-rec">Recent quotations</span><span class="card-ar">العروض الأخيرة</span><button class="btn sm" onclick="nav('quotations')"><i class="ti ti-arrow-right"></i></button></div>
+        <div id="dash-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title" id="lbl-qa">Quick actions</span><span class="card-ar">إجراءات سريعة</span></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:6px">
+          <button class="btn navy" style="width:100%;justify-content:flex-start" onclick="openNewQuotation()"><i class="ti ti-plus"></i><span id="qa1">New quotation</span></button>
+          <button class="btn" style="width:100%;justify-content:flex-start" onclick="openAddClient()"><i class="ti ti-user-plus"></i><span id="qa2">Add client</span></button>
+          <button class="btn" style="width:100%;justify-content:flex-start" onclick="nav('onboarding')"><i class="ti ti-rocket"></i><span id="qa3">Onboarding guide</span></button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title" id="lbl-pf">Performance</span><span class="card-ar">الأداء</span></div>
+        <div class="card-body" id="dash-bars"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title" id="lbl-su">Your setup</span><span class="card-ar">إعداد حسابك</span></div>
+        <div class="card-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <span style="font-size:11px;color:var(--tm)" id="su-pct">60% complete</span>
+            <span class="chip ch-warn" id="su-chip">3 / 5</span>
+          </div>
+          <div style="height:4px;background:var(--s);border-radius:2px;margin-bottom:10px;overflow:hidden" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="Setup progress">
+            <div id="setup-bar" style="height:100%;width:60%;background:var(--gold);border-radius:2px;transition:width .4s"></div>
+          </div>
+          <div id="mini-cl"></div>
+          <button class="btn gold" style="width:100%;justify-content:center;margin-top:9px" onclick="nav('onboarding')"><i class="ti ti-rocket"></i><span id="btn-cs">Continue setup</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── QUOTATIONS ─────────────────────────────────────────── -->
+<div id="scr-quotations" class="screen">
+  <div class="ph">
+    <div><h1 class="ph-title" id="quot-h">Quotations</h1><span class="ph-ar">العروض — جميع المستندات</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div style="display:flex;border:0.5px solid var(--b);border-radius:var(--br-md);overflow:hidden" id="qfilters"></div>
+      <button class="btn navy" onclick="openNewQuotation()"><i class="ti ti-plus"></i> <span id="btn-nq2">New</span></button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-hd"><span class="card-title" id="quot-list-title">All quotations</span><span class="card-ar">جميع العروض</span><span class="chip ch-info" id="quot-count">0 documents</span></div>
+    <div id="quot-list"></div>
+  </div>
+</div>
+
+<!-- ── INVOICES ───────────────────────────────────────────── -->
+<div id="scr-invoices" class="screen">
+  <div class="ph">
+    <div><h1 class="ph-title" id="inv-h">Tax invoices</h1><span class="ph-ar">الفواتير الضريبية</span></div>
+    <button class="btn navy" onclick="openConvertInvoice()"><i class="ti ti-plus"></i> New ↗</button>
+  </div>
+  <div class="metrics" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="mc"><div class="mc-lbl">Total invoiced<span class="mc-ar">إجمالي</span></div><div class="mc-val" style="font-size:16px" id="inv-total">—</div><div class="mc-sub" style="color:var(--ok-t)">This month</div></div>
+    <div class="mc"><div class="mc-lbl">Paid<span class="mc-ar">مدفوعة</span></div><div class="mc-val" id="inv-paid-count">—</div><div class="mc-sub" id="inv-paid-sub" style="color:var(--ok-t)">—</div></div>
+    <div class="mc"><div class="mc-lbl">Outstanding<span class="mc-ar">مستحقة</span></div><div class="mc-val" id="inv-out-count">—</div><div class="mc-sub" id="inv-out-sub" style="color:var(--warn-t)">—</div></div>
+  </div>
+  <div class="card"><div class="card-hd"><span class="card-title">Recent invoices</span><span class="card-ar">الفواتير الأخيرة</span></div><div id="inv-list"></div></div>
+  <div class="two">
+    <div class="card"><div class="card-hd"><span class="card-title">ZATCA compliance</span><span class="card-ar">الزكاة والضريبة</span></div><div class="card-body" style="display:flex;flex-direction:column;gap:7px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;padding:5px 0;border-bottom:0.5px solid var(--b)"><span style="color:var(--tm)">Phase 2 e-invoicing</span><span class="chip ch-ok">Active</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;padding:5px 0;border-bottom:0.5px solid var(--b)"><span style="color:var(--tm)">QR code on all invoices</span><span class="chip ch-ok">Enabled</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;padding:5px 0;border-bottom:0.5px solid var(--b)"><span style="color:var(--tm)">VAT rate (KSA)</span><span class="chip ch-info">15%</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;padding:5px 0"><span style="color:var(--tm)">Bilingual output</span><span class="chip ch-ok">AR + EN</span></div>
+    </div></div>
+    <div class="card"><div class="card-hd"><span class="card-title">Payment status</span><span class="card-ar">حالة الدفع</span></div><div class="card-body" id="inv-bars"></div></div>
+  </div>
+</div>
+
+<!-- ── CLIENTS ────────────────────────────────────────────── -->
+<div id="scr-clients" class="screen">
+  <div class="ph">
+    <div><h1 class="ph-title" id="cli-h">Clients</h1><span class="ph-ar">العملاء</span></div>
+    <div style="display:flex;gap:6px">
+      <input class="input" id="cli-search" style="width:160px;padding:5px 9px" type="search" placeholder="Search / البحث..." oninput="filterClients(this.value)" autocomplete="off">
+      <button class="btn navy" onclick="openAddClient()"><i class="ti ti-plus"></i> <span id="btn-addc">Add</span></button>
+    </div>
+  </div>
+  <div class="metrics">
+    <div class="mc"><div class="mc-lbl">Total<span class="mc-ar">إجمالي</span></div><div class="mc-val" id="cli-total">—</div></div>
+    <div class="mc"><div class="mc-lbl">Active<span class="mc-ar">نشطون</span></div><div class="mc-val" id="cli-active">—</div></div>
+    <div class="mc"><div class="mc-lbl">Countries<span class="mc-ar">الدول</span></div><div class="mc-val" id="cli-countries">—</div></div>
+    <div class="mc"><div class="mc-lbl">Avg. value<span class="mc-ar">متوسط القيمة</span></div><div class="mc-val" id="cli-avg">—</div></div>
+  </div>
+  <div id="client-grid" class="three"></div>
+  <div id="cli-empty" style="display:none">
+    <div class="empty-state"><i class="ti ti-search empty-icon"></i><div class="empty-title" id="cli-empty-title">No clients found</div><span class="empty-ar">لا توجد نتائج مطابقة</span></div>
+  </div>
+</div>
+
+<!-- ── REPORTS ────────────────────────────────────────────── -->
+<div id="scr-reports" class="screen">
+  <div class="ph">
+    <div><h1 class="ph-title" id="rep-h">Reports</h1><span class="ph-ar">التقارير</span></div>
+    <div style="display:flex;gap:6px">
+      <select class="select" id="rep-period" style="width:auto;font-size:11px;padding:5px 10px">
+        <option>June 2024</option><option>May 2024</option><option>Q2 2024</option>
+      </select>
+      <button class="btn navy" onclick="exportReport()"><i class="ti ti-download"></i> Export ↗</button>
+    </div>
+  </div>
+  <div class="three" style="margin-bottom:10px">
+    <div class="rstat"><div class="rs-lbl">Pipeline<span class="rs-ar">إجمالي الأعمال</span></div><div class="rs-val" id="rep-pipeline">—</div><div style="font-size:10px;color:var(--ok-t);margin-top:2px">+18% vs May</div></div>
+    <div class="rstat"><div class="rs-lbl">Approval rate<span class="rs-ar">معدل الموافقة</span></div><div class="rs-val" id="rep-rate">—</div><div style="font-size:10px;color:var(--ok-t);margin-top:2px">+9 pts MoM</div></div>
+    <div class="rstat"><div class="rs-lbl">Avg. to approve<span class="rs-ar">متوسط الاعتماد</span></div><div class="rs-val">1.8d</div><div style="font-size:10px;color:var(--ok-t);margin-top:2px">↓ from 2.4d</div></div>
+  </div>
+  <div class="two">
+    <div class="card"><div class="card-hd"><span class="card-title">By status</span><span class="card-ar">حسب الحالة</span></div><div class="card-body" id="rep-status"></div></div>
+    <div class="card"><div class="card-hd"><span class="card-title">By country</span><span class="card-ar">حسب الدولة</span></div><div class="card-body" id="rep-country"></div></div>
+  </div>
+  <div class="card"><div class="card-hd"><span class="card-title">Top clients</span><span class="card-ar">أكبر العملاء</span></div><div id="rep-top"></div></div>
+</div>
+
+<!-- ── ONBOARDING ─────────────────────────────────────────── -->
+<div id="scr-onboarding" class="screen">
+  <div class="ph"><div><h1 class="ph-title" id="onb-h">Getting started</h1><span class="ph-ar">دليل البدء</span></div><button class="btn" onclick="nav('dashboard')"><i class="ti ti-arrow-left"></i><span id="btn-back">Back</span></button></div>
+  <div class="onb-prog" id="onb-prog"></div>
+  <div id="onb-card"></div>
+  <div class="card"><div class="card-hd"><span class="card-title" id="onb-cl-title">Setup checklist</span><span class="card-ar">قائمة الإعداد</span></div><div class="card-body"><div id="full-cl"></div></div></div>
+</div>
+
+<!-- ── SETTINGS ───────────────────────────────────────────── -->
+<div id="scr-settings" class="screen">
+  <div class="ph"><div><h1 class="ph-title" id="set-h">Settings</h1><span class="ph-ar">الإعدادات</span></div>
+    <span class="csrf-info"><i class="ti ti-shield-check" style="font-size:12px"></i> CSRF protected</span>
+  </div>
+  <div class="card">
+    <div class="card-hd"><span class="card-title">Account & company</span><span class="card-ar">الحساب والشركة</span></div>
+    <div class="card-body">
+      <div class="two">
+        <div>
+          <div class="field"><label class="flabel" for="set-co-en">Company name (EN)</label><input class="input" id="set-co-en" type="text" maxlength="200"></div>
+          <div class="field"><label class="flabel" for="set-co-ar" style="font-family:var(--ar)">اسم الشركة (AR)</label><input class="input" id="set-co-ar" type="text" maxlength="200" style="font-family:var(--ar);direction:rtl;text-align:right"></div>
+          <div class="field"><label class="flabel" for="set-vat">VAT number</label><input class="input" id="set-vat" type="text" maxlength="20" inputmode="numeric"></div>
+          <div class="field"><label class="flabel" for="set-cr">CR number</label><input class="input" id="set-cr" type="text" maxlength="20"></div>
+        </div>
+        <div>
+          <div class="field"><label class="flabel" for="set-cur">Default currency</label><select class="select" id="set-cur"><option value="SAR">SAR — Saudi Riyal</option><option value="AED">AED — UAE Dirham</option><option value="OMR">OMR — Omani Rial</option><option value="QAR">QAR — Qatari Riyal</option></select></div>
+          <div class="field"><label class="flabel" for="set-vat-rate">Default VAT rate</label><select class="select" id="set-vat-rate"><option value="15">15% — Saudi Arabia</option><option value="5">5% — UAE / Qatar</option><option value="0">0% — Exempt</option></select></div>
+          <div class="field"><label class="flabel" for="set-locale">Language default</label><select class="select" id="set-locale"><option value="bilingual">Bilingual</option><option value="ar">Arabic only</option><option value="en">English only</option></select></div>
+          <div class="field"><label class="flabel" for="set-wa">WhatsApp number</label><input class="input" id="set-wa" type="tel" maxlength="20"></div>
+        </div>
+      </div>
+      <div style="font-size:10px;color:var(--th);margin-bottom:8px" id="settings-last-saved" aria-live="polite"></div>
+      <div class="btn-row">
+        <button class="btn navy" id="settings-save-btn" onclick="saveSettings()"><i class="ti ti-device-floppy"></i><span id="btn-save">Save settings</span></button>
+        <button class="btn" onclick="resetSettings()"><i class="ti ti-refresh"></i><span id="btn-reset">Reset to defaults</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div><!-- /layout -->
+</div><!-- /app -->
+
+<script>
+/* ═══════════════════ UTILS ═══════════════════ */
+const $ = id => document.getElementById(id);
+function sanitise(s){if(!s&&s!==0)return'';const d=document.createElement('div');d.textContent=String(s);return d.innerHTML}
+function safe(t,...v){return t.reduce((a,p,i)=>a+p+(v[i]!==undefined?sanitise(v[i]):''),'')}
+
+function fmtDate(s,l){
+  if(!s)return'—';
+  const d=new Date(s);if(isNaN(d))return s;
+  return l==='ar'
+    ?new Intl.DateTimeFormat('ar-SA',{day:'numeric',month:'long',year:'numeric',numberingSystem:'arab'}).format(d)
+    :new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric'}).format(d);
+}
+const SYM_AR={SAR:'ر.س',AED:'د.إ',OMR:'ر.ع',QAR:'ر.ق',KWD:'د.ك',BHD:'د.ب',USD:'$',EUR:'€'};
+function fmtAmt(n,cur,l){
+  n=parseFloat(n)||0;
+  return l==='ar'
+    ?`${new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2,numberingSystem:'arab'}).format(n)} ${SYM_AR[cur]||cur}`
+    :`${cur} ${n.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+}
+function genId(prefix){return`${prefix}-${new Date().getFullYear()}-${String(Math.floor(Math.random()*9000)+1000)}`}
+function genToken(){return crypto.randomUUID().replace(/-/g,'').slice(0,12).toUpperCase()}
+
+/* ═══════════════════ STORAGE ═══════════════════ */
+const SK={q:'fk_quotations',i:'fk_invoices',c:'fk_clients',s:'fk_settings'};
+function ls(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def}catch{return def}}
+function ss(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+
+/* ═══════════════════ STATE ═══════════════════ */
+let lang='en';
+let quotFilter='all';
+let onbStep=0;
+
+const DEF_SETTINGS={companyEn:'Faktura Solutions Co.',companyAr:'شركة فكتورا للحلول',vat:'300012345600003',cr:'1010123456',currency:'SAR',vatRate:'15',locale:'bilingual',wa:'+966500000000'};
+
+// Seed data on first load
+const SEED_CLIENTS=[
+  {id:'C001',en:'Dubai Logistics Co.',ar:'شركة دبي للخدمات اللوجستية',country:'UAE',email:'info@dubailogistics.ae',phone:'+971501234567',vat:'100012345600003',currency:'AED',initials:'DL',bg:'#E6F1FB',tc:'#0C447C',active:true},
+  {id:'C002',en:'Riyadh Tech Solutions',ar:'حلول الرياض التقنية',country:'KSA',email:'hello@riyadhtech.sa',phone:'+966551234567',vat:'300098765400003',currency:'SAR',initials:'RT',bg:'#E1F5EE',tc:'#085041',active:true},
+  {id:'C003',en:'Muscat Contracting LLC',ar:'مقاولات مسقط',country:'Oman',email:'contracts@muscat.om',phone:'+96891234567',vat:'',currency:'OMR',initials:'MC',bg:'#FAEEDA',tc:'#633806',active:true},
+  {id:'C004',en:'Qatar Ventures Ltd.',ar:'مشاريع قطر المحدودة',country:'Qatar',email:'ventures@qatar.qa',phone:'+97433456789',vat:'',currency:'QAR',initials:'QV',bg:'#EEEDFE',tc:'#3C3489',active:false},
+  {id:'C005',en:'Kuwait Solutions Group',ar:'مجموعة حلول الكويت',country:'Kuwait',email:'info@ksgroup.kw',phone:'+96599876543',vat:'',currency:'KWD',initials:'KS',bg:'#FCEBEB',tc:'#791F1F',active:true},
+  {id:'C006',en:'Abu Dhabi Industries',ar:'صناعات أبوظبي',country:'UAE',email:'info@adi.ae',phone:'+97126543210',vat:'100099887700003',currency:'AED',initials:'AI',bg:'#EAF3DE',tc:'#27500A',active:true},
+];
+const SEED_QUOTS=[
+  {id:'QTN-2024-0094',clientId:'C001',subject:'Logistics Software License',subjectAr:'ترخيص برنامج لوجستي',currency:'AED',items:[{desc:'ERP Integration Module',descAr:'وحدة تكامل ERP',qty:1,unit:'item',price:60000},{desc:'Training & Support (3mo)',descAr:'تدريب ودعم (٣ أشهر)',qty:3,unit:'month',price:4871}],vatRate:5,discount:0,status:'pending',date:'2024-06-07',notes:'',token:'A1B2C3D4E5F6',portalViewed:false},
+  {id:'QTN-2024-0093',clientId:'C002',subject:'Cloud Migration Services',subjectAr:'خدمات نقل البيانات السحابية',currency:'SAR',items:[{desc:'AWS Architecture Setup',descAr:'إعداد بنية AWS',qty:1,unit:'item',price:38000},{desc:'Data Migration',descAr:'نقل البيانات',qty:1,unit:'item',price:10500}],vatRate:15,discount:5,status:'approved',date:'2024-06-05',notes:'Payment within 30 days',token:'B2C3D4E5F6G7',portalViewed:true},
+  {id:'QTN-2024-0092',clientId:'C003',subject:'Civil Engineering Consultancy',subjectAr:'استشارات هندسة مدنية',currency:'OMR',items:[{desc:'Site Survey & Report',descAr:'مسح الموقع والتقرير',qty:1,unit:'item',price:8000},{desc:'Design Review',descAr:'مراجعة التصميم',qty:4,unit:'hour',price:1200}],vatRate:0,discount:0,status:'approved',date:'2024-06-03',notes:'',token:'C3D4E5F6G7H8',portalViewed:true},
+  {id:'QTN-2024-0091',clientId:'C006',subject:'Industrial Equipment Supply',subjectAr:'توريد معدات صناعية',currency:'AED',items:[{desc:'Hydraulic Press Unit',descAr:'وحدة الضغط الهيدروليكي',qty:2,unit:'unit',price:38000},{desc:'Installation & Commissioning',descAr:'التركيب والتشغيل',qty:1,unit:'item',price:17200}],vatRate:5,discount:0,status:'pending',date:'2024-06-01',notes:'',token:'D4E5F6G7H8I9',portalViewed:false},
+  {id:'QTN-2024-0090',clientId:'C002',subject:'SEO & Digital Marketing',subjectAr:'تحسين محركات البحث والتسويق',currency:'SAR',items:[{desc:'SEO Audit & Strategy',descAr:'تدقيق واستراتيجية SEO',qty:1,unit:'item',price:18000},{desc:'Content Creation (6mo)',descAr:'إنشاء محتوى (٦ أشهر)',qty:6,unit:'month',price:2241.67}],vatRate:15,discount:0,status:'rejected',date:'2024-05-29',notes:'Client found cheaper provider',token:'E5F6G7H8I9J0',portalViewed:true},
+];
+const SEED_INVS=[
+  {id:'INV-2024-0187',quotId:'QTN-2024-0093',clientId:'C002',subject:'Cloud Migration Services',subjectAr:'خدمات نقل البيانات السحابية',currency:'SAR',totalNet:48500,vatAmt:7275,totalGross:55775,vatRate:15,status:'paid',date:'2024-06-05',dueDate:'2024-07-05',paidDate:'2024-06-20',zatcaRef:'ZTC-'+genToken()},
+  {id:'INV-2024-0186',quotId:'QTN-2024-0092',clientId:'C003',subject:'Civil Engineering Consultancy',subjectAr:'استشارات هندسة مدنية',currency:'OMR',totalNet:12800,vatAmt:0,totalGross:12800,vatRate:0,status:'outstanding',date:'2024-06-03',dueDate:'2024-07-03',paidDate:null,zatcaRef:'ZTC-'+genToken()},
+  {id:'INV-2024-0185',quotId:null,clientId:'C004',subject:'Quarterly Consulting',subjectAr:'استشارات ربع سنوية',currency:'QAR',totalNet:55800,vatAmt:2790,totalGross:58590,vatRate:5,status:'paid',date:'2024-05-22',dueDate:'2024-06-22',paidDate:'2024-06-10',zatcaRef:'ZTC-'+genToken()},
+  {id:'INV-2024-0184',quotId:null,clientId:'C001',subject:'Platform Licensing',subjectAr:'ترخيص المنصة',currency:'AED',totalNet:74613,vatAmt:3730.65,totalGross:78343.65,vatRate:5,status:'outstanding',date:'2024-05-18',dueDate:'2024-06-18',paidDate:null,zatcaRef:'ZTC-'+genToken()},
+];
+
+function initData(){
+  if(!ls(SK.c,null)) ss(SK.c,SEED_CLIENTS);
+  if(!ls(SK.q,null)) ss(SK.q,SEED_QUOTS);
+  if(!ls(SK.i,null)) ss(SK.i,SEED_INVS);
+}
+function getClients(){return ls(SK.c,[])}
+function getQuots(){return ls(SK.q,[])}
+function getInvs(){return ls(SK.i,[])}
+function saveQuots(q){ss(SK.q,q)}
+function saveInvs(i){ss(SK.i,i)}
+function saveClients(c){ss(SK.c,c)}
+function getClient(id){return getClients().find(c=>c.id===id)}
+function getSettings(){return ls(SK.s,DEF_SETTINGS)}
+
+/* ═══════════════════ CHIPS / STATUS ═══════════════════ */
+const STATUS_C={pending:'ch-warn',approved:'ch-ok',rejected:'ch-danger',paid:'ch-ok',outstanding:'ch-warn',draft:'ch-muted'};
+const STATUS_LABEL={
+  pending:{en:'Pending',ar:'قيد الانتظار'},
+  approved:{en:'Approved',ar:'معتمد'},
+  rejected:{en:'Rejected',ar:'مرفوض'},
+  paid:{en:'Paid',ar:'مدفوعة'},
+  outstanding:{en:'Outstanding',ar:'مستحقة'},
+  draft:{en:'Draft',ar:'مسودة'},
+};
+const STATUS_COLOR={pending:'#EF9F27',approved:'#1D9E75',rejected:'#E24B4A',paid:'#1D9E75',outstanding:'#EF9F27',draft:'#9A9590'};
+function chipHTML(s){
+  const c=STATUS_C[s]||'ch-muted';
+  const l=(STATUS_LABEL[s]||{en:s,ar:s})[lang];
+  return `<span class="chip ${c}">${sanitise(l)}</span>`;
+}
+
+/* ═══════════════════ DOC LIST ═══════════════════ */
+function calcQuotTotal(q){
+  const sub=q.items.reduce((a,i)=>a+(parseFloat(i.qty)||0)*(parseFloat(i.price)||0),0);
+  const disc=sub*(parseFloat(q.discount)||0)/100;
+  const net=sub-disc;
+  const vat=net*(parseFloat(q.vatRate)||0)/100;
+  return{sub,disc,net,vat,gross:net+vat};
+}
+
+function renderDocList(el,docs,type){
+  if(!el)return;
+  if(!docs||!docs.length){
+    el.innerHTML=`<div class="empty-state"><i class="ti ti-file-off empty-icon"></i><div class="empty-title">${lang==='ar'?'لا توجد مستندات':'No documents found'}</div></div>`;
+    return;
+  }
+  el.innerHTML=docs.map(d=>{
+    const cl=getClient(d.clientId)||{en:d.clientEn||'—',ar:d.clientAr||'—'};
+    const amt=type==='inv'?d.totalGross:calcQuotTotal(d).gross;
+    const color=STATUS_COLOR[d.status]||'#9A9590';
+    return safe`<div class="doc-row" onclick="${type==='inv'?`openInvDetail('${d.id}')`:`openQuotDetail('${d.id}')`}">
+      <div class="dr-bar" style="background:${color}"></div>
+      <div class="dr-info">
+        <div class="dr-id">${d.id}</div>
+        <div class="dr-client">${lang==='ar'?cl.ar:cl.en}</div>
+        <div class="dr-meta">${fmtDate(d.date,lang)} · ${d.currency}${d.subject?' · '+d.subject:''}</div>
+      </div>
+      ${chipHTML(d.status)}
+      <div class="dr-amt">${fmtAmt(amt,d.currency,lang)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════ BARS ═══════════════════ */
+function renderBars(el,items,anim){
+  if(!el)return;
+  el.innerHTML=items.map(([lbl,pct,col])=>safe`
+    <div class="bar-row">
+      <div class="bar-lbl">${lbl}</div>
+      <div class="bar-track"><div class="bar-fill" style="--bw:${pct}%;background:${col}"></div></div>
+      <div class="bar-val">${pct}%</div>
+    </div>`).join('');
+  if(anim) setTimeout(()=>{el.querySelectorAll('.bar-fill').forEach(b=>{b.style.animation='none';b.style.width='0';void b.offsetWidth;requestAnimationFrame(()=>{b.style.width='';b.style.animation='barGrow .7s ease-out forwards'})})},50);
+}
+
+/* ═══════════════════ DASHBOARD ═══════════════════ */
+function refreshDashboard(){
+  const quots=getQuots();
+  const pending=quots.filter(q=>q.status==='pending').length;
+  const approved=quots.filter(q=>q.status==='approved').length;
+  const total=quots.length;
+  const allAmts=quots.map(q=>calcQuotTotal(q).gross*getCurrencyRate(q.currency));
+  const pipeline=allAmts.reduce((a,v)=>a+v,0);
+  $('dash-pipeline').textContent=fmtAmt(pipeline,'SAR',lang);
+  $('dash-pending').textContent=pending;
+  $('dash-approved').textContent=approved;
+  const rate=total?Math.round(approved/total*100):0;
+  $('dash-rate').textContent=rate+'%';
+  $('dash-overdue').textContent=lang==='ar'?`${Math.min(pending,5)} متأخرة`:`${Math.min(pending,5)} overdue`;
+  renderDocList($('dash-list'),quots.slice(0,4),'quot');
+  renderBars($('dash-bars'),[
+    [lang==='ar'?'معتمدة':'Approved',Math.round(approved/(total||1)*100)||74,'#1D9E75'],
+    [lang==='ar'?'قيد الانتظار':'Pending',Math.round(pending/(total||1)*100)||18,'#EF9F27'],
+    [lang==='ar'?'مرفوضة':'Rejected',Math.round(quots.filter(q=>q.status==='rejected').length/(total||1)*100)||8,'#E24B4A'],
+    ['WhatsApp',81,'#25D366'],
+    ['Email',52,'#378ADD'],
+  ],true);
+  // badge
+  const badge=$('quot-badge');
+  if(badge) badge.textContent=pending;
+}
+function getCurrencyRate(cur){const r={SAR:1,AED:1.02,OMR:9.73,QAR:1.03,KWD:12.27,BHD:9.92,USD:3.75,EUR:4.05};return r[cur]||1}
+
+/* ═══════════════════ QUOTATION MODAL ═══════════════════ */
+function openNewQuotation(prefillClientId){
+  const clients=getClients();
+  const s=getSettings();
+  showModal({
+    title:lang==='ar'?'عرض أسعار جديد':'New Quotation',
+    titleAr:lang==='ar'?'New Quotation':'عرض أسعار جديد',
+    wide:true,
+    body:()=>`
+    <div class="two" style="margin-bottom:10px">
+      <div>
+        <div class="field"><label class="flabel">${lang==='ar'?'العميل':'Client *'}</label>
+          <select class="select" id="qf-client">
+            <option value="">${lang==='ar'?'اختر عميلاً...':'Select client...'}</option>
+            ${clients.map(c=>`<option value="${c.id}" ${c.id===prefillClientId?'selected':''}>${lang==='ar'?c.ar:c.en}</option>`).join('')}
+          </select><div class="field-err" id="qf-client-err"></div>
+        </div>
+        <div class="field"><label class="flabel">${lang==='ar'?'موضوع العرض (EN)':'Subject (EN) *'}</label>
+          <input class="input" id="qf-subj" type="text" maxlength="200" placeholder="e.g. Cloud Migration Services">
+          <div class="field-err" id="qf-subj-err"></div>
+        </div>
+        <div class="field"><label class="flabel" style="font-family:var(--ar)">${lang==='ar'?'Subject (EN)':'موضوع العرض (AR)'}</label>
+          <input class="input" id="qf-subjar" type="text" maxlength="200" style="font-family:var(--ar);direction:rtl;text-align:right" placeholder="مثلاً: خدمات النقل السحابي">
+        </div>
+      </div>
+      <div>
+        <div class="field"><label class="flabel">${lang==='ar'?'العملة':'Currency'}</label>
+          <select class="select" id="qf-cur">
+            <option value="SAR" ${s.currency==='SAR'?'selected':''}>SAR — Saudi Riyal</option>
+            <option value="AED" ${s.currency==='AED'?'selected':''}>AED — UAE Dirham</option>
+            <option value="OMR" ${s.currency==='OMR'?'selected':''}>OMR — Omani Rial</option>
+            <option value="QAR" ${s.currency==='QAR'?'selected':''}>QAR — Qatari Riyal</option>
+            <option value="KWD">KWD — Kuwaiti Dinar</option>
+            <option value="BHD">BHD — Bahraini Dinar</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div class="field"><label class="flabel">${lang==='ar'?'نسبة الضريبة %':'VAT Rate %'}</label>
+          <select class="select" id="qf-vat">
+            <option value="15" ${s.vatRate==='15'?'selected':''}>15% — Saudi Arabia</option>
+            <option value="5" ${s.vatRate==='5'?'selected':''}>5% — UAE / Qatar</option>
+            <option value="0" ${s.vatRate==='0'?'selected':''}>0% — Exempt</option>
+          </select>
+        </div>
+        <div class="field"><label class="flabel">${lang==='ar'?'الخصم %':'Discount %'}</label>
+          <input class="input" id="qf-disc" type="number" min="0" max="100" step="0.5" value="0" oninput="calcQFTotals()">
+        </div>
+        <div class="field"><label class="flabel">${lang==='ar'?'تاريخ العرض':'Date'}</label>
+          <input class="input" id="qf-date" type="date" value="${new Date().toISOString().split('T')[0]}">
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <span style="font-size:12px;font-weight:500;color:var(--t)">${lang==='ar'?'بنود العرض':'Line Items'}</span>
+      <button class="btn sm navy" onclick="addQFLine()"><i class="ti ti-plus"></i>${lang==='ar'?'إضافة بند':'Add line'}</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="line-table">
+        <thead><tr>
+          <th style="width:28px">#</th>
+          <th>${lang==='ar'?'الوصف (EN)':'Description (EN)'}</th>
+          <th style="font-family:var(--ar)">${lang==='ar'?'Description':'الوصف (AR)'}</th>
+          <th style="width:60px">${lang==='ar'?'الكمية':'Qty'}</th>
+          <th style="width:80px">${lang==='ar'?'الوحدة':'Unit'}</th>
+          <th style="width:100px">${lang==='ar'?'السعر':'Price'}</th>
+          <th style="width:100px">${lang==='ar'?'المجموع':'Total'}</th>
+          <th style="width:28px"></th>
+        </tr></thead>
+        <tbody id="qf-lines"></tbody>
+      </table>
+    </div>
+    <div class="totals-box" id="qf-totals" style="margin-top:8px"></div>
+    <div class="field" style="margin-top:10px"><label class="flabel">${lang==='ar'?'ملاحظات':'Notes'}</label>
+      <textarea class="input" id="qf-notes" rows="2" placeholder="${lang==='ar'?'شروط الدفع، ملاحظات...':'Payment terms, notes...'}"></textarea>
+    </div>`,
+    actions:[
+      {label:lang==='ar'?'حفظ كمسودة':'Save draft',cls:'btn',fn:'saveQuotDraft'},
+      {label:lang==='ar'?'حفظ وإرسال واتساب':'Save & Send WhatsApp',cls:'btn wa',fn:'saveQuotAndWhatsApp'},
+      {label:lang==='ar'?'حفظ العرض':'Save Quotation',cls:'btn navy',fn:'saveQuotFinal'},
+    ]
+  });
+  // add first line after render
+  setTimeout(()=>{addQFLine();addQFLine();calcQFTotals()},50);
+}
+
+let _qfLineCount=0;
+function addQFLine(){
+  _qfLineCount++;
+  const n=_qfLineCount;
+  const tbody=$('qf-lines');
+  if(!tbody)return;
+  const tr=document.createElement('tr');
+  tr.id=`qfl-${n}`;
+  tr.innerHTML=`
+    <td class="line-num">${tbody.rows.length+1}</td>
+    <td><input class="input" id="qfl-desc-${n}" type="text" placeholder="Description" oninput="calcQFTotals()" style="min-width:120px"></td>
+    <td><input class="input" id="qfl-descar-${n}" type="text" placeholder="الوصف" style="font-family:var(--ar);direction:rtl;text-align:right;min-width:100px"></td>
+    <td><input class="input" id="qfl-qty-${n}" type="number" value="1" min="0" step="0.01" oninput="calcQFTotals()" style="width:100%"></td>
+    <td><select class="select" id="qfl-unit-${n}" style="width:100%">
+      <option>item</option><option>month</option><option>hour</option><option>day</option><option>unit</option><option>kg</option>
+    </select></td>
+    <td><input class="input" id="qfl-price-${n}" type="number" value="0" min="0" step="0.01" oninput="calcQFTotals()" style="width:100%"></td>
+    <td id="qfl-total-${n}" style="font-size:11px;font-weight:500;color:var(--t);padding:5px 6px">0.00</td>
+    <td><button class="btn sm danger" onclick="removeQFLine(${n})" style="padding:3px 6px"><i class="ti ti-trash" style="font-size:12px"></i></button></td>`;
+  tbody.appendChild(tr);
+  renumberLines();
+}
+function removeQFLine(n){const tr=$(`qfl-${n}`);if(tr)tr.remove();renumberLines();calcQFTotals()}
+function renumberLines(){const rows=document.querySelectorAll('#qf-lines .line-num');rows.forEach((td,i)=>td.textContent=i+1)}
+function getQFLines(){
+  const ids=[...document.querySelectorAll('#qf-lines tr')].map(r=>r.id.replace('qfl-',''));
+  return ids.map(n=>({
+    desc:$(`qfl-desc-${n}`)?.value.trim()||'',
+    descAr:$(`qfl-descar-${n}`)?.value.trim()||'',
+    qty:parseFloat($(`qfl-qty-${n}`)?.value)||0,
+    unit:$(`qfl-unit-${n}`)?.value||'item',
+    price:parseFloat($(`qfl-price-${n}`)?.value)||0,
+  })).filter(l=>l.desc||l.price);
+}
+function calcQFTotals(){
+  const lines=getQFLines();
+  const vat=parseFloat($('qf-vat')?.value)||0;
+  const disc=parseFloat($('qf-disc')?.value)||0;
+  const cur=$('qf-cur')?.value||'SAR';
+  lines.forEach((_,i)=>{
+    const ids=[...document.querySelectorAll('#qf-lines tr')].map(r=>r.id.replace('qfl-',''));
+    const n=ids[i];
+    if(!n)return;
+    const qty=parseFloat($(`qfl-qty-${n}`)?.value)||0;
+    const price=parseFloat($(`qfl-price-${n}`)?.value)||0;
+    const tot=$(`qfl-total-${n}`);
+    if(tot)tot.textContent=(qty*price).toFixed(2);
+  });
+  const sub=lines.reduce((a,l)=>a+(l.qty*l.price),0);
+  const discAmt=sub*disc/100;
+  const net=sub-discAmt;
+  const vatAmt=net*vat/100;
+  const gross=net+vatAmt;
+  const el=$('qf-totals');
+  if(!el)return;
+  el.innerHTML=`
+    <div class="tot-row"><span style="color:var(--tm)">${lang==='ar'?'المجموع الفرعي':'Subtotal'}</span><span>${fmtAmt(sub,cur,lang)}</span></div>
+    ${disc>0?`<div class="tot-row"><span style="color:var(--warn-t)">${lang==='ar'?`خصم ${disc}%`:`Discount ${disc}%`}</span><span style="color:var(--warn-t)">- ${fmtAmt(discAmt,cur,lang)}</span></div>`:''}
+    <div class="tot-row"><span style="color:var(--tm)">${lang==='ar'?'صافي':'Net'}</span><span>${fmtAmt(net,cur,lang)}</span></div>
+    ${vat>0?`<div class="tot-row"><span style="color:var(--tm)">${lang==='ar'?`ضريبة ${vat}%`:`VAT ${vat}%`}</span><span>${fmtAmt(vatAmt,cur,lang)}</span></div>`:''}
+    <div class="tot-row grand"><span>${lang==='ar'?'الإجمالي':'Total'}</span><span>${fmtAmt(gross,cur,lang)}</span></div>`;
+}
+
+function collectQuotForm(status){
+  const clientId=$('qf-client')?.value;
+  const subj=$('qf-subj')?.value.trim();
+  let valid=true;
+  if(!clientId){$('qf-client-err').textContent=lang==='ar'?'اختر عميلاً':'Select a client';valid=false}
+  if(!subj){$('qf-subj-err').textContent=lang==='ar'?'أدخل موضوع العرض':'Enter a subject';valid=false}
+  if(!valid)return null;
+  return{
+    id:genId('QTN'),clientId,
+    subject:subj,
+    subjectAr:$('qf-subjar')?.value.trim()||subj,
+    currency:$('qf-cur')?.value||'SAR',
+    items:getQFLines(),
+    vatRate:parseFloat($('qf-vat')?.value)||0,
+    discount:parseFloat($('qf-disc')?.value)||0,
+    status,
+    date:$('qf-date')?.value||new Date().toISOString().split('T')[0],
+    notes:$('qf-notes')?.value.trim()||'',
+    token:genToken(),
+    portalViewed:false,
+  };
+}
+window.saveQuotDraft=function(){
+  const q=collectQuotForm('draft');if(!q)return;
+  const quots=getQuots();quots.unshift(q);saveQuots(quots);
+  closeModal();refreshDashboard();buildQuotFilters();filterQuots(quotFilter);
+  toast(lang==='ar'?'تم حفظ المسودة':'Draft saved','ok');
+};
+window.saveQuotFinal=function(){
+  const q=collectQuotForm('pending');if(!q)return;
+  const quots=getQuots();quots.unshift(q);saveQuots(quots);
+  closeModal();refreshDashboard();buildQuotFilters();filterQuots(quotFilter);
+  toast(lang==='ar'?'تم حفظ العرض بنجاح ✓':'Quotation saved ✓','ok');
+};
+window.saveQuotAndWhatsApp=function(){
+  const q=collectQuotForm('pending');if(!q)return;
+  const quots=getQuots();quots.unshift(q);saveQuots(quots);
+  closeModal();
+  setTimeout(()=>openWhatsAppModal(q.id),200);
+};
+
+/* ═══════════════════ QUOTATION DETAIL ═══════════════════ */
+function openQuotDetail(id){
+  const quots=getQuots();
+  const q=quots.find(x=>x.id===id);
+  if(!q)return;
+  const cl=getClient(q.clientId)||{en:'Unknown',ar:'غير معروف'};
+  const t=calcQuotTotal(q);
+  showModal({
+    title:q.id,titleAr:'تفاصيل العرض',wide:true,
+    body:()=>`
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+        ${chipHTML(q.status)}
+        <span class="tag"><i class="ti ti-calendar" style="font-size:10px"></i>${fmtDate(q.date,lang)}</span>
+        <span class="tag">${q.currency}</span>
+        ${q.portalViewed?`<span class="tag" style="color:var(--ok-t)"><i class="ti ti-eye" style="font-size:10px"></i>${lang==='ar'?'شوهد':'Viewed'}</span>`:''}
+      </div>
+      <div class="two" style="margin-bottom:12px">
+        <div class="card" style="margin:0"><div class="card-body">
+          <div style="font-size:10px;color:var(--th);margin-bottom:4px">${lang==='ar'?'العميل':'CLIENT'}</div>
+          <div style="font-size:13px;font-weight:500;color:var(--t)">${sanitise(lang==='ar'?cl.ar:cl.en)}</div>
+          <div style="font-size:10px;color:var(--tm);font-family:var(--ar)">${sanitise(lang==='ar'?cl.en:cl.ar)}</div>
+          <div style="font-size:10px;color:var(--th);margin-top:4px">${sanitise(cl.country)}</div>
+        </div></div>
+        <div class="card" style="margin:0"><div class="card-body">
+          <div style="font-size:10px;color:var(--th);margin-bottom:4px">${lang==='ar'?'الموضوع':'SUBJECT'}</div>
+          <div style="font-size:13px;font-weight:500;color:var(--t)">${sanitise(lang==='ar'?q.subjectAr:q.subject)}</div>
+          <div style="font-size:10px;color:var(--tm);font-family:var(--ar)">${sanitise(lang==='ar'?q.subject:q.subjectAr)}</div>
+          ${q.notes?`<div style="font-size:10px;color:var(--th);margin-top:4px;border-top:0.5px solid var(--b);padding-top:4px">${sanitise(q.notes)}</div>`:''}
+        </div></div>
+      </div>
+      <table class="line-table" style="margin-bottom:10px">
+        <thead><tr>
+          <th>#</th><th>${lang==='ar'?'الوصف':'Description'}</th>
+          <th style="width:60px">${lang==='ar'?'الكمية':'Qty'}</th>
+          <th style="width:70px">${lang==='ar'?'الوحدة':'Unit'}</th>
+          <th style="width:110px">${lang==='ar'?'السعر':'Price'}</th>
+          <th style="width:110px">${lang==='ar'?'المجموع':'Total'}</th>
+        </tr></thead>
+        <tbody>${q.items.map((it,i)=>`<tr>
+          <td class="line-num">${i+1}</td>
+          <td><div style="font-size:11px;color:var(--t)">${sanitise(it.desc)}</div><div style="font-size:9px;color:var(--th);font-family:var(--ar)">${sanitise(it.descAr)}</div></td>
+          <td style="text-align:center;font-size:11px">${it.qty}</td>
+          <td style="font-size:11px;color:var(--th)">${sanitise(it.unit)}</td>
+          <td style="font-size:11px">${fmtAmt(it.price,q.currency,lang)}</td>
+          <td style="font-size:11px;font-weight:500">${fmtAmt(it.qty*it.price,q.currency,lang)}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+      <div class="totals-box">
+        <div class="tot-row"><span style="color:var(--tm)">${lang==='ar'?'المجموع الفرعي':'Subtotal'}</span><span>${fmtAmt(t.sub,q.currency,lang)}</span></div>
+        ${t.disc>0?`<div class="tot-row"><span style="color:var(--warn-t)">${lang==='ar'?'الخصم':'Discount'} ${q.discount}%</span><span style="color:var(--warn-t)">- ${fmtAmt(t.disc,q.currency,lang)}</span></div>`:''}
+        ${t.vat>0?`<div class="tot-row"><span style="color:var(--tm)">VAT ${q.vatRate}%</span><span>${fmtAmt(t.vat,q.currency,lang)}</span></div>`:''}
+        <div class="tot-row grand"><span>${lang==='ar'?'الإجمالي':'Total'}</span><span>${fmtAmt(t.gross,q.currency,lang)}</span></div>
+      </div>`,
+    actions:[
+      q.status==='pending'?{label:lang==='ar'?'موافقة':'Approve',cls:'btn gold',fn:`approveQuot('${id}')`}:null,
+      q.status==='pending'?{label:lang==='ar'?'رفض':'Reject',cls:'btn danger',fn:`rejectQuot('${id}')`}:null,
+      q.status==='approved'&&!getInvs().find(i=>i.quotId===id)?{label:lang==='ar'?'تحويل إلى فاتورة':'Convert to Invoice',cls:'btn navy',fn:`convertToInvoice('${id}')`}:null,
+      {label:lang==='ar'?'تعديل':'Edit',cls:'btn',fn:`openEditQuotation('${id}')`},
+      {label:lang==='ar'?'نسخ':'Duplicate',cls:'btn',fn:`duplicateQuot('${id}')`},
+      {label:lang==='ar'?'حذف':'Delete',cls:'btn danger',fn:`deleteQuot('${id}')`},
+      {label:lang==='ar'?'إرسال واتساب':'Send WhatsApp',cls:'btn wa',fn:`openWhatsAppModal('${id}')`},
+    ].filter(Boolean)
+  });
+}
+
+window.approveQuot=function(id){
+  const quots=getQuots();const q=quots.find(x=>x.id===id);if(!q)return;
+  q.status='approved';saveQuots(quots);closeModal();
+  refreshDashboard();filterQuots(quotFilter);
+  toast(lang==='ar'?'تم اعتماد العرض ✓':'Quotation approved ✓','ok');
+};
+window.rejectQuot=function(id){
+  const quots=getQuots();const q=quots.find(x=>x.id===id);if(!q)return;
+  q.status='rejected';saveQuots(quots);closeModal();
+  refreshDashboard();filterQuots(quotFilter);
+  toast(lang==='ar'?'تم رفض العرض':'Quotation rejected','');
+};
+window.convertToInvoice=function(id){
+  const quots=getQuots();const q=quots.find(x=>x.id===id);if(!q)return;
+  const t=calcQuotTotal(q);
+  const inv={
+    id:genId('INV'),quotId:id,clientId:q.clientId,
+    subject:q.subject,subjectAr:q.subjectAr,
+    currency:q.currency,vatRate:q.vatRate,
+    totalNet:t.net,vatAmt:t.vat,totalGross:t.gross,
+    status:'outstanding',
+    date:new Date().toISOString().split('T')[0],
+    dueDate:new Date(Date.now()+30*864e5).toISOString().split('T')[0],
+    paidDate:null,
+    zatcaRef:'ZTC-'+genToken(),
+  };
+  const invs=getInvs();invs.unshift(inv);saveInvs(invs);
+  closeModal();nav('invoices');
+  toast(lang==='ar'?`تم إنشاء الفاتورة ${inv.id} ✓`:`Invoice ${inv.id} created ✓`,'ok');
+};
+
+/* ═══════════════════ WHATSAPP MODAL ═══════════════════ */
+window.openWhatsAppModal=function(quotId){
+  const q=getQuots().find(x=>x.id===quotId);
+  if(!q)return;
+  const cl=getClient(q.clientId)||{en:'Client',ar:'العميل',phone:''};
+  const t=calcQuotTotal(q);
+  const link=`https://faktura.app/portal/${q.token}`;
+  const s=getSettings();
+  const msgEn=`Hello ${cl.en},\n\nPlease find your quotation *${q.id}* for "${q.subject}".\n\nTotal: *${fmtAmt(t.gross,q.currency,'en')}*\n\nApprove online: ${link}\n\nThis link expires in 72 hours.\n\nBest regards,\n${s.companyEn}`;
+  const msgAr=`السلام عليكم ${cl.ar}،\n\nيسعدنا إرسال عرض الأسعار *${q.id}* بخصوص "${q.subjectAr||q.subject}".\n\nالإجمالي: *${fmtAmt(t.gross,q.currency,'ar')}*\n\nللاعتماد الإلكتروني: ${link}\n\nينتهي الرابط خلال ٧٢ ساعة.\n\nمع التحية،\n${s.companyAr}`;
+  showModal({
+    title:lang==='ar'?'إرسال عبر واتساب':'Send via WhatsApp',
+    titleAr:lang==='ar'?'Send via WhatsApp':'إرسال عبر واتساب',
+    body:()=>`
+      <div class="portal-box" style="margin-bottom:12px">
+        <div style="font-size:10px;font-weight:500;color:var(--gold-text-dark);margin-bottom:4px">${lang==='ar'?'رابط بوابة الموافقة':'Approval Portal Link'}</div>
+        <div class="portal-link">${link}</div>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <button class="btn sm gold" onclick="copyLink('${link}')"><i class="ti ti-copy"></i>${lang==='ar'?'نسخ':'Copy'}</button>
+          <span class="chip ch-info" style="font-size:9px"><i class="ti ti-shield-lock" style="font-size:10px"></i>${lang==='ar'?'مشفر':'Secured'}</span>
+          <span class="chip ch-warn" style="font-size:9px"><i class="ti ti-clock" style="font-size:10px"></i>72h</span>
+        </div>
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="display:flex;gap:6px;margin-bottom:8px">
+          <button class="btn sm" id="wa-en-btn" onclick="setWaLang('en')" style="background:var(--navy);color:#fff">EN</button>
+          <button class="btn sm" id="wa-ar-btn" onclick="setWaLang('ar')">عر</button>
+          <span style="font-size:10px;color:var(--th);margin-left:auto">${lang==='ar'?'معاينة الرسالة':'Message preview'}</span>
+        </div>
+        <div class="wa-preview" id="wa-preview">${msgEn.replace(/\n/g,'<br>').replace(/\*(.*?)\*/g,'<strong>$1</strong>')}</div>
+      </div>
+      <div class="field"><label class="flabel">${lang==='ar'?'رقم واتساب العميل':'Client WhatsApp'}</label>
+        <input class="input" id="wa-phone" type="tel" value="${sanitise(cl.phone||s.wa)}" placeholder="+966 5X XXX XXXX">
+      </div>
+      <div id="wa-msgs" style="display:none">
+        <div id="wa-msg-en" style="display:none">${msgEn}</div>
+        <div id="wa-msg-ar" style="display:none">${msgAr}</div>
+      </div>`,
+    actions:[
+      {label:lang==='ar'?'فتح واتساب':'Open WhatsApp',cls:'btn wa',fn:`doSendWhatsApp('${quotId}')`},
+      {label:lang==='ar'?'نسخ الرسالة':'Copy message',cls:'btn',fn:`copyWAMsg()`},
+    ]
+  });
+  window._waMsgs={en:msgEn,ar:msgAr};
+  window._waLang='en';
+};
+window.setWaLang=function(l){
+  window._waLang=l;
+  const prev=$('wa-preview');
+  if(!prev||!window._waMsgs)return;
+  const msg=window._waMsgs[l];
+  prev.innerHTML=msg.replace(/\n/g,'<br>').replace(/\*(.*?)\*/g,'<strong>$1</strong>');
+  $('wa-en-btn').style.background=l==='en'?'var(--navy)':'';
+  $('wa-en-btn').style.color=l==='en'?'#fff':'';
+  $('wa-ar-btn').style.background=l==='ar'?'var(--navy)':'';
+  $('wa-ar-btn').style.color=l==='ar'?'#fff':'';
+};
+window.copyLink=function(link){navigator.clipboard?.writeText(link);toast(lang==='ar'?'تم نسخ الرابط':'Link copied','ok')};
+window.copyWAMsg=function(){
+  const msg=window._waMsgs?.[window._waLang||'en']||'';
+  navigator.clipboard?.writeText(msg);
+  toast(lang==='ar'?'تم نسخ الرسالة':'Message copied','ok');
+};
+window.doSendWhatsApp=function(quotId){
+  const phone=($('wa-phone')?.value||'').replace(/\s+/g,'').replace(/^\+/,'');
+  const msg=encodeURIComponent(window._waMsgs?.[window._waLang||'en']||'');
+  const url=`https://wa.me/${phone}?text=${msg}`;
+  window.open(url,'_blank');
+  // mark portal viewed
+  const quots=getQuots();const q=quots.find(x=>x.id===quotId);
+  if(q){q.portalViewed=true;saveQuots(quots);}
+  closeModal();
+  toast(lang==='ar'?'تم فتح واتساب':'WhatsApp opened','ok');
+};
+
+/* ═══════════════════ INVOICE DETAIL ═══════════════════ */
+window.openInvDetail=function(id){
+  const inv=getInvs().find(x=>x.id===id);
+  if(!inv)return;
+  const cl=getClient(inv.clientId)||{en:'Unknown',ar:'غير معروف'};
+  showModal({
+    title:inv.id,titleAr:'تفاصيل الفاتورة',wide:true,
+    body:()=>`
+      <div class="inv-hd-box">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <div class="inv-hd-id">${sanitise(inv.id)}</div>
+            <div class="inv-hd-sub">${lang==='ar'?'فاتورة ضريبية':'Tax Invoice'} · ZATCA Phase 2</div>
+            <div style="margin-top:8px;font-size:11px;opacity:.8">${sanitise(lang==='ar'?cl.ar:cl.en)}</div>
+            <div style="font-size:10px;opacity:.5;font-family:var(--ar)">${sanitise(lang==='ar'?cl.en:cl.ar)}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="qr-box">${lang==='ar'?'رمز QR':'QR Code'}<br>ZATCA</div>
+            <div style="font-size:9px;opacity:.5;margin-top:4px">${sanitise(inv.zatcaRef)}</div>
+          </div>
+        </div>
+      </div>
+      <div class="two" style="margin-bottom:12px">
+        <div>
+          <div style="font-size:10px;color:var(--th);margin-bottom:2px">${lang==='ar'?'تاريخ الفاتورة':'Invoice Date'}</div>
+          <div style="font-size:12px;color:var(--t)">${fmtDate(inv.date,lang)}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--th);margin-bottom:2px">${lang==='ar'?'تاريخ الاستحقاق':'Due Date'}</div>
+          <div style="font-size:12px;color:var(--t)">${fmtDate(inv.dueDate,lang)}</div>
+        </div>
+      </div>
+      <div class="totals-box" style="margin-bottom:12px">
+        <div class="tot-row"><span style="color:var(--tm)">${lang==='ar'?'صافي':'Net Amount'}</span><span>${fmtAmt(inv.totalNet,inv.currency,lang)}</span></div>
+        ${inv.vatAmt>0?`<div class="tot-row"><span style="color:var(--tm)">VAT ${inv.vatRate}%</span><span>${fmtAmt(inv.vatAmt,inv.currency,lang)}</span></div>`:''}
+        <div class="tot-row grand"><span>${lang==='ar'?'الإجمالي':'Total'}</span><span>${fmtAmt(inv.totalGross,inv.currency,lang)}</span></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        ${chipHTML(inv.status)}
+        ${inv.paidDate?`<span class="tag" style="color:var(--ok-t)"><i class="ti ti-check" style="font-size:10px"></i>${lang==='ar'?'دُفعت':'Paid'} ${fmtDate(inv.paidDate,lang)}</span>`:''}
+      </div>`,
+    actions:[
+      inv.status==='outstanding'?{label:lang==='ar'?'تسجيل دفعة':'Mark as Paid',cls:'btn gold',fn:`markInvPaid('${id}')`}:null,
+      {label:lang==='ar'?'تنزيل PDF':'Download PDF',cls:'btn navy',fn:`downloadInvPDF('${id}')`},
+      {label:lang==='ar'?'إرسال واتساب':'Send WhatsApp',cls:'btn wa',fn:`openInvWhatsApp('${id}')`},
+    ].filter(Boolean)
+  });
+};
+
+window.markInvPaid=function(id){
+  const invs=getInvs();const inv=invs.find(x=>x.id===id);if(!inv)return;
+  inv.status='paid';inv.paidDate=new Date().toISOString().split('T')[0];
+  saveInvs(invs);closeModal();renderInvoices();
+  toast(lang==='ar'?'تم تسجيل الدفعة ✓':'Invoice marked as paid ✓','ok');
+};
+window.downloadInvPDF=function(id){toast(lang==='ar'?'جارٍ إنشاء PDF... (تجريبي)':'Generating PDF... (demo)','ok')};
+window.openInvWhatsApp=function(id){
+  const inv=getInvs().find(x=>x.id===id);if(!inv)return;
+  const cl=getClient(inv.clientId)||{en:'Client',ar:'العميل',phone:''};
+  const s=getSettings();
+  const link=`https://faktura.app/invoice/${inv.id}`;
+  const msg=`${lang==='ar'?'السلام عليكم':'Hello'} ${lang==='ar'?cl.ar:cl.en},\n\n${lang==='ar'?'مرفق الفاتورة':'Please find your invoice'} *${inv.id}*\n${lang==='ar'?'الإجمالي':'Total'}: *${fmtAmt(inv.totalGross,inv.currency,lang)}*\n${lang==='ar'?'تاريخ الاستحقاق':'Due'}: ${fmtDate(inv.dueDate,lang)}\n\n${link}\n\n${lang==='ar'?s.companyAr:s.companyEn}`;
+  const phone=(cl.phone||s.wa||'').replace(/\s+/g,'').replace(/^\+/,'');
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,'_blank');
+  toast(lang==='ar'?'تم فتح واتساب':'WhatsApp opened','ok');
+  closeModal();
+};
+
+/* ═══════════════════ CONVERT INVOICE MODAL ═══════════════════ */
+function openConvertInvoice(){
+  const approved=getQuots().filter(q=>q.status==='approved');
+  if(!approved.length){
+    toast(lang==='ar'?'لا توجد عروض معتمدة لتحويلها':'No approved quotations to convert','');
+    return;
+  }
+  showModal({
+    title:lang==='ar'?'إنشاء فاتورة':'Create Invoice',
+    titleAr:lang==='ar'?'Create Invoice':'إنشاء فاتورة',
+    body:()=>`
+      <div style="font-size:11px;color:var(--tm);margin-bottom:12px">${lang==='ar'?'اختر عرض أسعار معتمد لتحويله إلى فاتورة ضريبية:':'Select an approved quotation to convert to a tax invoice:'}</div>
+      ${approved.map(q=>{
+        const cl=getClient(q.clientId)||{en:'—',ar:'—'};
+        const t=calcQuotTotal(q);
+        return`<div class="doc-row" style="cursor:pointer;border:0.5px solid var(--b);border-radius:var(--br-md);margin-bottom:6px;border-bottom:0.5px solid var(--b)!important" onclick="convertToInvoice('${q.id}')">
+          <div class="dr-bar" style="background:#1D9E75"></div>
+          <div class="dr-info">
+            <div class="dr-id">${sanitise(q.id)}</div>
+            <div class="dr-client">${sanitise(lang==='ar'?cl.ar:cl.en)}</div>
+            <div class="dr-meta">${fmtDate(q.date,lang)} · ${sanitise(lang==='ar'?q.subjectAr:q.subject)}</div>
+          </div>
+          ${chipHTML(q.status)}
+          <div class="dr-amt">${fmtAmt(t.gross,q.currency,lang)}</div>
+        </div>`;
+      }).join('')}`,
+    actions:[]
+  });
+}
+
+/* ═══════════════════ CLIENT ADD/EDIT MODAL ═══════════════════ */
+function openAddClient(editId){
+  const editing=editId?getClients().find(c=>c.id===editId):null;
+  const COUNTRIES=['KSA','UAE','Oman','Qatar','Kuwait','Bahrain','Jordan','Egypt','Other'];
+  const CURRENCIES=['SAR','AED','OMR','QAR','KWD','BHD','USD'];
+  const COLORS=[
+    {bg:'#E6F1FB',tc:'#0C447C'},{bg:'#E1F5EE',tc:'#085041'},{bg:'#FAEEDA',tc:'#633806'},
+    {bg:'#EEEDFE',tc:'#3C3489'},{bg:'#FCEBEB',tc:'#791F1F'},{bg:'#EAF3DE',tc:'#27500A'},
+    {bg:'#FDE8F8',tc:'#5C1A54'},{bg:'#E8F4FC',tc:'#0A4A6E'},
+  ];
+  const col=editing?{bg:editing.bg,tc:editing.tc}:COLORS[getClients().length%COLORS.length];
+  showModal({
+    title:editing?(lang==='ar'?'تعديل عميل':'Edit Client'):(lang==='ar'?'إضافة عميل':'Add Client'),
+    titleAr:editing?(lang==='ar'?'Edit Client':'تعديل عميل'):(lang==='ar'?'Add Client':'إضافة عميل'),
+    body:()=>`
+      <div class="two">
+        <div>
+          <div class="field"><label class="flabel">${lang==='ar'?'اسم الشركة (EN)':'Company name (EN) *'}</label>
+            <input class="input" id="cf-en" type="text" maxlength="200" value="${sanitise(editing?.en||'')}" placeholder="Company Name">
+            <div class="field-err" id="cf-en-err"></div>
+          </div>
+          <div class="field"><label class="flabel" style="font-family:var(--ar)">${lang==='ar'?'Company name (EN)':'اسم الشركة (AR) *'}</label>
+            <input class="input" id="cf-ar" type="text" maxlength="200" value="${sanitise(editing?.ar||'')}" style="font-family:var(--ar);direction:rtl;text-align:right" placeholder="اسم الشركة">
+            <div class="field-err" id="cf-ar-err"></div>
+          </div>
+          <div class="field"><label class="flabel">${lang==='ar'?'البريد الإلكتروني':'Email'}</label>
+            <input class="input" id="cf-email" type="email" maxlength="200" value="${sanitise(editing?.email||'')}" placeholder="info@company.com">
+          </div>
+          <div class="field"><label class="flabel">${lang==='ar'?'واتساب / هاتف':'WhatsApp / Phone'}</label>
+            <input class="input" id="cf-phone" type="tel" maxlength="30" value="${sanitise(editing?.phone||'')}" placeholder="+966 5X XXX XXXX">
+          </div>
+        </div>
+        <div>
+          <div class="field"><label class="flabel">${lang==='ar'?'الدولة':'Country'}</label>
+            <select class="select" id="cf-country">
+              ${COUNTRIES.map(c=>`<option ${(editing?.country||'KSA')===c?'selected':''}>${c}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label class="flabel">${lang==='ar'?'العملة':'Currency'}</label>
+            <select class="select" id="cf-cur">
+              ${CURRENCIES.map(c=>`<option ${(editing?.currency||'SAR')===c?'selected':''}>${c}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label class="flabel">${lang==='ar'?'الرقم الضريبي':'VAT / TRN'}</label>
+            <input class="input" id="cf-vat" type="text" maxlength="25" value="${sanitise(editing?.vat||'')}" placeholder="300XXXXXXXXX0003">
+          </div>
+          <div class="field"><label class="flabel">${lang==='ar'?'الحالة':'Status'}</label>
+            <select class="select" id="cf-active">
+              <option value="1" ${editing?.active!==false?'selected':''}>${lang==='ar'?'نشط':'Active'}</option>
+              <option value="0" ${editing?.active===false?'selected':''}>${lang==='ar'?'غير نشط':'Inactive'}</option>
+            </select>
+          </div>
+        </div>
+      </div>`,
+    actions:[
+      {label:lang==='ar'?(editing?'حفظ التعديلات':'إضافة عميل'):(editing?'Save changes':'Add Client'),cls:'btn navy',fn:`saveClient('${editId||''}')`},
+    ]
+  });
+}
+window.saveClient=function(editId){
+  const en=$('cf-en')?.value.trim();
+  const ar=$('cf-ar')?.value.trim();
+  let valid=true;
+  if(!en){$('cf-en-err').textContent=lang==='ar'?'مطلوب':'Required';valid=false}
+  if(!ar){$('cf-ar-err').textContent=lang==='ar'?'مطلوب':'Required';valid=false}
+  if(!valid)return;
+  const clients=getClients();
+  const COLORS=[
+    {bg:'#E6F1FB',tc:'#0C447C'},{bg:'#E1F5EE',tc:'#085041'},{bg:'#FAEEDA',tc:'#633806'},
+    {bg:'#EEEDFE',tc:'#3C3489'},{bg:'#FCEBEB',tc:'#791F1F'},{bg:'#EAF3DE',tc:'#27500A'},
+  ];
+  const inits=en.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  if(editId){
+    const idx=clients.findIndex(c=>c.id===editId);
+    if(idx>=0){
+      clients[idx]={...clients[idx],en,ar,
+        email:$('cf-email')?.value.trim()||'',
+        phone:$('cf-phone')?.value.trim()||'',
+        country:$('cf-country')?.value||'KSA',
+        currency:$('cf-cur')?.value||'SAR',
+        vat:$('cf-vat')?.value.trim()||'',
+        active:$('cf-active')?.value==='1',
+        initials:inits,
+      };
+    }
+  } else {
+    const col=COLORS[clients.length%COLORS.length];
+    clients.unshift({
+      id:'C'+String(Date.now()).slice(-6),
+      en,ar,
+      email:$('cf-email')?.value.trim()||'',
+      phone:$('cf-phone')?.value.trim()||'',
+      country:$('cf-country')?.value||'KSA',
+      currency:$('cf-cur')?.value||'SAR',
+      vat:$('cf-vat')?.value.trim()||'',
+      active:$('cf-active')?.value==='1',
+      initials:inits,
+      bg:col.bg,tc:col.tc,
+    });
+  }
+  saveClients(clients);
+  closeModal();renderClients();renderClientMetrics();
+  toast(lang==='ar'?(editId?'تم تحديث بيانات العميل ✓':'تمت إضافة العميل بنجاح ✓'):(editId?'Client updated ✓':'Client added ✓'),'ok');
+};
+window.deleteClient=function(id){
+  if(!confirm(lang==='ar'?'هل تريد حذف هذا العميل؟':'Delete this client?'))return;
+  const clients=getClients().filter(c=>c.id!==id);
+  saveClients(clients);renderClients();renderClientMetrics();
+  toast(lang==='ar'?'تم حذف العميل':'Client deleted','');
+};
+
+/* ═══════════════════ CLIENTS SCREEN ═══════════════════ */
+function renderClientMetrics(){
+  const clients=getClients();
+  const active=clients.filter(c=>c.active!==false).length;
+  const countries=[...new Set(clients.map(c=>c.country))].length;
+  $('cli-total').textContent=clients.length;
+  $('cli-active').textContent=active;
+  $('cli-countries').textContent=countries;
+}
+function renderClients(list){
+  const grid=$('client-grid');
+  if(!grid)return;
+  const data=list||getClients();
+  const quots=getQuots();
+  const empty=$('cli-empty');
+  if(!data.length){grid.innerHTML='';if(empty)empty.style.display='block';return;}
+  if(empty)empty.style.display='none';
+  const avgEl=$('cli-avg');
+  // calc avg quotation value per client
+  let totalVal=0,cnt=0;
+  data.forEach(c=>{const qs=quots.filter(q=>q.clientId===c.id);qs.forEach(q=>{totalVal+=calcQuotTotal(q).gross*getCurrencyRate(q.currency);cnt++;})});
+  if(avgEl)avgEl.textContent=cnt?fmtAmt(Math.round(totalVal/cnt),'SAR',lang):'—';
+  grid.innerHTML=data.map(c=>{
+    const cqs=quots.filter(q=>q.clientId===c.id);
+    return safe`<div class="cc-card">
+      <div style="display:flex;align-items:center;gap:9px">
+        <div class="cc-av" style="background:${c.bg};color:${c.tc}">${c.initials}</div>
+        <div style="flex:1;min-width:0">
+          <div class="cc-name">${lang==='ar'?c.ar:c.en}</div>
+          <div class="cc-name-ar">${lang==='ar'?c.en:c.ar}</div>
+        </div>
+        ${c.active===false?`<span class="chip ch-muted" style="font-size:8px">${lang==='ar'?'غير نشط':'Inactive'}</span>`:''}
+      </div>
+      <div class="cc-det"><i class="ti ti-map-pin" style="font-size:11px"></i>${c.country}</div>
+      ${c.email?`<div class="cc-det"><i class="ti ti-mail" style="font-size:11px"></i>${c.email}</div>`:''}
+      <div class="cc-det"><i class="ti ti-file-description" style="font-size:11px"></i>${cqs.length} ${lang==='ar'?'عروض':'quotations'}</div>
+      <div style="display:flex;gap:5px;margin-top:3px;flex-wrap:wrap">
+        <button class="btn sm wa" onclick="openNewQuotation('${c.id}')" title="${lang==='ar'?'عرض أسعار جديد':'New quotation'}"><i class="ti ti-file-plus"></i></button>
+        <button class="btn sm" onclick="openAddClient('${c.id}')" title="${lang==='ar'?'تعديل':'Edit'}"><i class="ti ti-pencil"></i></button>
+        <button class="btn sm danger" onclick="deleteClient('${c.id}')" title="${lang==='ar'?'حذف':'Delete'}"><i class="ti ti-trash"></i></button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function filterClients(q){
+  const term=q.toLowerCase().trim();
+  const filtered=term?getClients().filter(c=>c.en.toLowerCase().includes(term)||c.ar.includes(term)||c.country.toLowerCase().includes(term)):getClients();
+  renderClients(filtered);
+  const empty=$('cli-empty');
+  if(!filtered.length){
+    if(empty){empty.style.display='block';$('cli-empty-title').textContent=lang==='ar'?'لا توجد نتائج':`No clients match "${q}"`;}
+    $('client-grid').innerHTML='';
+  } else if(empty) empty.style.display='none';
+}
+
+/* ═══════════════════ INVOICES SCREEN ═══════════════════ */
+function renderInvoices(){
+  const invs=getInvs();
+  renderDocList($('inv-list'),invs,'inv');
+  const paid=invs.filter(i=>i.status==='paid');
+  const out=invs.filter(i=>i.status==='outstanding');
+  const totalGross=invs.reduce((a,i)=>a+(i.totalGross*getCurrencyRate(i.currency)),0);
+  const paidAmt=paid.reduce((a,i)=>a+(i.totalGross*getCurrencyRate(i.currency)),0);
+  const outAmt=out.reduce((a,i)=>a+(i.totalGross*getCurrencyRate(i.currency)),0);
+  $('inv-total').textContent=fmtAmt(totalGross,'SAR',lang);
+  $('inv-paid-count').textContent=paid.length;
+  $('inv-paid-sub').textContent=fmtAmt(paidAmt,'SAR',lang);
+  $('inv-out-count').textContent=out.length;
+  $('inv-out-sub').textContent=fmtAmt(outAmt,'SAR',lang);
+  const total=invs.length||1;
+  renderBars($('inv-bars'),[
+    [lang==='ar'?'مدفوعة':'Paid',Math.round(paid.length/total*100),'#1D9E75'],
+    [lang==='ar'?'مستحقة':'Outstanding',Math.round(out.length/total*100),'#EF9F27'],
+  ],true);
+}
+
+/* ═══════════════════ REPORTS SCREEN ═══════════════════ */
+function renderReports(){
+  const quots=getQuots();
+  const total=quots.length||1;
+  const approved=quots.filter(q=>q.status==='approved').length;
+  const pending=quots.filter(q=>q.status==='pending').length;
+  const rejected=quots.filter(q=>q.status==='rejected').length;
+  const pipeline=quots.reduce((a,q)=>a+calcQuotTotal(q).gross*getCurrencyRate(q.currency),0);
+  $('rep-pipeline').textContent=fmtAmt(pipeline,'SAR',lang);
+  $('rep-rate').textContent=Math.round(approved/total*100)+'%';
+  renderBars($('rep-status'),[
+    [lang==='ar'?'معتمدة':'Approved',Math.round(approved/total*100),'#1D9E75'],
+    [lang==='ar'?'قيد الانتظار':'Pending',Math.round(pending/total*100),'#EF9F27'],
+    [lang==='ar'?'مرفوضة':'Rejected',Math.round(rejected/total*100),'#E24B4A'],
+  ],true);
+  renderBars($('rep-country'),[
+    ['Saudi Arabia',44,'#C9A84C'],['UAE',31,'#378ADD'],['Qatar',13,'#7F77DD'],['Kuwait',8,'#1D9E75'],['Other',4,'#888780'],
+  ],true);
+  const topClients=getClients().map(c=>{
+    const val=quots.filter(q=>q.clientId===c.id).reduce((a,q)=>a+calcQuotTotal(q).gross*getCurrencyRate(q.currency),0);
+    return{...c,val};
+  }).sort((a,b)=>b.val-a.val).slice(0,5);
+  renderDocList($('rep-top'),topClients.map(c=>{
+    const cqs=quots.filter(q=>q.clientId===c.id);
+    return{id:c.en,clientId:c.id,currency:'SAR',items:[],vatRate:0,discount:0,
+      date:new Date().toISOString().split('T')[0],status:'approved',
+      get subject(){return fmtAmt(c.val,'SAR',lang)+` · ${cqs.length} quotes`},
+      get items2(){return[]},
+      _overrideAmt:c.val
+    };
+  }).map(x=>({...x,_gross:x._overrideAmt})),'rep');
+}
+function exportReport(){
+  const quots=getQuots();
+  const lines=['Faktura Report Export','',`Date: ${new Date().toLocaleDateString()}`,'','ID,Client,Status,Currency,Amount'];
+  quots.forEach(q=>{
+    const cl=getClient(q.clientId)||{en:'Unknown'};
+    lines.push(`${q.id},${cl.en},${q.status},${q.currency},${calcQuotTotal(q).gross.toFixed(2)}`);
+  });
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='faktura-report.csv';a.click();
+  toast(lang==='ar'?'تم تصدير التقرير (CSV)':'Report exported as CSV','ok');
+}
+
+/* ═══════════════════ QUOTATION FILTERS ═══════════════════ */
+function buildQuotFilters(){
+  const el=$('qfilters');if(!el)return;
+  const fs=lang==='ar'
+    ?[['all','الكل'],['pending','قيد الانتظار'],['approved','معتمدة'],['rejected','مرفوضة'],['draft','مسودة']]
+    :[['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected'],['draft','Draft']];
+  el.innerHTML=fs.map(([v,lbl])=>`<button class="btn sm" id="qf-${v}" onclick="filterQuots('${v}')"
+    style="border:none;border-radius:0;${v===quotFilter?'background:var(--navy);color:#fff':''}"
+    aria-pressed="${v===quotFilter}">${sanitise(lbl)}</button>`).join('');
+}
+function filterQuots(f){
+  quotFilter=f;
+  document.querySelectorAll('[id^=qf-]').forEach(b=>{
+    const a=b.id==='qf-'+f;
+    b.style.background=a?'var(--navy)':'';b.style.color=a?'#fff':'';b.setAttribute('aria-pressed',a);
+  });
+  const list=f==='all'?getQuots():getQuots().filter(q=>q.status===f);
+  renderDocList($('quot-list'),list,'quot');
+  const cnt=$('quot-count');
+  if(cnt)cnt.textContent=list.length+(lang==='ar'?' مستندات':' documents');
+}
+
+/* ═══════════════════ ONBOARDING ═══════════════════ */
+const STEPS=[
+  {icon:'ti-building',en:'Set up your company',ar:'إعداد بيانات شركتك',bodyEn:'Add your company name, address, VAT/CR number, and logo in English and Arabic.',bodyAr:'أضف اسم شركتك وعنوانها والرقم الضريبي والشعار بالعربية والإنجليزية.',tipEn:'VAT number required for ZATCA e-invoicing (15% KSA, 5% UAE).',tipAr:'الرقم الضريبي مطلوب للفواتير الإلكترونية.',actEn:'Go to settings',actAr:'الذهاب للإعدادات',actFn:"nav('settings')"},
+  {icon:'ti-users',en:'Add your first client',ar:'إضافة أول عميل',bodyEn:'Enter client details in Arabic and English — name, address, VAT/TRN, and WhatsApp.',bodyAr:'أدخل بيانات العميل بالعربية والإنجليزية مع رقم واتساب.',tipEn:'Start with 3–5 active clients.',tipAr:'ابدأ بـ ٣–٥ من أنشط عملائك.',actEn:'Add client',actAr:'إضافة عميل',actFn:"openAddClient()"},
+  {icon:'ti-file-description',en:'Create your first quotation',ar:'إنشاء أول عرض أسعار',bodyEn:'Build a bilingual quotation with itemised lines, VAT, and discount.',bodyAr:'أنشئ عرض أسعار ثنائي اللغة مع البنود والضريبة والخصم.',tipEn:'All totals auto-calculate.',tipAr:'تُحسب جميع المجاميع تلقائياً.',actEn:'New quotation',actAr:'عرض جديد',actFn:"openNewQuotation()"},
+  {icon:'ti-brand-whatsapp',en:'Send via WhatsApp',ar:'إرسال عبر واتساب',bodyEn:'Generate a secure portal link and send to your client via WhatsApp for online approval.',bodyAr:'أنشئ رابط بوابة آمن وأرسله للعميل عبر واتساب للموافقة إلكترونياً.',tipEn:'Links expire after 72 hours.',tipAr:'تنتهي الروابط بعد ٧٢ ساعة.',actEn:'Open a quotation',actAr:'فتح عرض للإرسال',actFn:"nav('quotations')"},
+  {icon:'ti-download',en:'Download approved PDF',ar:'تحميل PDF المعتمد',bodyEn:'Once approved, a ZATCA-compliant bilingual PDF is generated automatically.',bodyAr:'بعد الموافقة، يُنشأ ملف PDF ثنائي اللغة متوافق مع الزكاة والضريبة.',tipEn:'PDFs are cryptographically stamped.',tipAr:'الملفات مختومة رقمياً.',actEn:'View invoices',actAr:'عرض الفواتير',actFn:"nav('invoices')"},
+];
+const CHECKS=STEPS.map((s,i)=>({en:s.en,ar:s.ar,done:i<3}));
+function renderOnboarding(){
+  const prog=$('onb-prog');if(!prog)return;
+  prog.innerHTML=STEPS.map((s,i)=>{
+    const done=CHECKS[i].done,active=i===onbStep;
+    const bg=done?'var(--navy)':active?'var(--gold)':'var(--s)';
+    const col=done?'#fff':active?'var(--navy)':'var(--tm)';
+    return`${i>0?`<div class="onb-line ${CHECKS[i-1].done?'done':''}"></div>`:''}
+      <button class="onb-dot" style="background:${bg};color:${col};border:${active?'none':'0.5px solid var(--b)'}"
+        onclick="setOnbStep(${i})">${done?'<i class="ti ti-check" style="font-size:11px"></i>':i+1}</button>`;
+  }).join('');
+  renderOnbCard();
+}
+function setOnbStep(i){onbStep=i;renderOnboarding()}
+function renderOnbCard(){
+  const el=$('onb-card');if(!el)return;
+  const s=STEPS[onbStep];const isAr=lang==='ar';
+  el.innerHTML=`<div class="onb-card">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px">
+      <div>
+        <span class="onb-step-lbl">${isAr?`خطوة ${onbStep+1} من ${STEPS.length}`:`Step ${onbStep+1} of ${STEPS.length}`}</span>
+        <div class="onb-title">${sanitise(isAr?s.ar:s.en)}</div>
+        <div class="onb-title-ar">${sanitise(isAr?s.en:s.ar)}</div>
+      </div>
+      <div class="onb-icon"><i class="ti ${s.icon}"></i></div>
+    </div>
+    <div class="onb-body">${sanitise(isAr?s.bodyAr:s.bodyEn)}</div>
+    <span class="onb-body-ar">${sanitise(isAr?s.bodyEn:s.bodyAr)}</span>
+    <div class="onb-tip"><i class="ti ti-bulb" style="font-size:14px;color:#854F0B;flex-shrink:0"></i><div>${sanitise(isAr?s.tipAr:s.tipEn)}</div></div>
+    <div class="btn-row">
+      <button class="btn gold" onclick="${s.actFn};completeStep(${onbStep})"><i class="ti ti-check"></i>${sanitise(isAr?s.actAr:s.actEn)}</button>
+      ${onbStep<STEPS.length-1?`<button class="btn" onclick="setOnbStep(${onbStep+1})"><i class="ti ti-arrow-right"></i>${isAr?'التالي':'Next'}</button>`:''}
+      ${onbStep>0?`<button class="btn" onclick="setOnbStep(${onbStep-1})"><i class="ti ti-arrow-left"></i>${isAr?'السابق':'Prev'}</button>`:''}
+    </div>
+  </div>`;
+}
+function completeStep(i){CHECKS[i].done=true;if(i<STEPS.length-1)onbStep=i+1;renderOnboarding();renderMiniCL();renderFullCL();updateSetupPct();toast(lang==='ar'?'تم ✓':'Done ✓','ok')}
+function renderMiniCL(){
+  const el=$('mini-cl');if(!el)return;
+  el.innerHTML=CHECKS.slice(0,4).map((c,i)=>`
+    <button class="cl-item" onclick="toggleCheck(${i})">
+      <div class="cl-chk ${c.done?'done':''}">${c.done?'<i class="ti ti-check" style="font-size:10px"></i>':''}</div>
+      <span style="flex:1;font-size:11px;color:${c.done?'var(--th)':'var(--t)'};text-decoration:${c.done?'line-through':'none'}">${sanitise(lang==='ar'?c.ar:c.en)}</span>
+    </button>`).join('');
+}
+function renderFullCL(){
+  const el=$('full-cl');if(!el)return;
+  el.innerHTML=CHECKS.map((c,i)=>`
+    <button class="cl-item" onclick="toggleCheck(${i})">
+      <div class="cl-chk ${c.done?'done':''}">${c.done?'<i class="ti ti-check" style="font-size:10px"></i>':''}</div>
+      <span style="flex:1;font-size:11px;color:${c.done?'var(--th)':'var(--t)'};text-decoration:${c.done?'line-through':'none'}">${sanitise(lang==='ar'?c.ar:c.en)}</span>
+      <span style="font-size:9px;color:var(--th);margin:0 6px">${sanitise(lang==='en'?c.ar:c.en)}</span>
+      ${c.done?'<span class="chip ch-ok" style="font-size:9px">✓</span>':''}
+    </button>`).join('');
+}
+function toggleCheck(i){CHECKS[i].done=!CHECKS[i].done;renderMiniCL();renderFullCL();updateSetupPct()}
+function updateSetupPct(){
+  const done=CHECKS.filter(c=>c.done).length;
+  const pct=Math.round(done/CHECKS.length*100);
+  const lbl=$('su-pct');const chip=$('su-chip');const bar=$('setup-bar');
+  if(lbl)lbl.textContent=lang==='ar'?`${pct}٪ مكتمل`:`${pct}% complete`;
+  if(chip)chip.textContent=`${done} / ${CHECKS.length}`;
+  if(bar){bar.style.width=pct+'%';bar.closest('[role=progressbar]')?.setAttribute('aria-valuenow',pct)}
+}
+
+/* ═══════════════════ SETTINGS ═══════════════════ */
+function populateSettingsForm(){
+  const s=getSettings();
+  const set=(id,v)=>{const el=$(id);if(el)el.value=v||''};
+  set('set-co-en',s.companyEn);set('set-co-ar',s.companyAr);
+  set('set-vat',s.vat);set('set-cr',s.cr);
+  set('set-cur',s.currency);set('set-vat-rate',s.vatRate);
+  set('set-locale',s.locale);set('set-wa',s.wa);
+  const lsEl=$('settings-last-saved');
+  if(lsEl&&s._savedAt)lsEl.textContent=(lang==='ar'?'آخر حفظ: ':'Last saved: ')+new Date(s._savedAt).toLocaleTimeString();
+}
+async function saveSettings(){
+  const btn=$('settings-save-btn');if(!btn)return;
+  const orig=btn.innerHTML;
+  const s={
+    companyEn:sanitise($('set-co-en')?.value||''),companyAr:sanitise($('set-co-ar')?.value||''),
+    vat:sanitise($('set-vat')?.value||''),cr:sanitise($('set-cr')?.value||''),
+    currency:$('set-cur')?.value||'SAR',vatRate:$('set-vat-rate')?.value||'15',
+    locale:$('set-locale')?.value||'bilingual',wa:sanitise($('set-wa')?.value||''),
+    _savedAt:new Date().toISOString(),
+  };
+  btn.disabled=true;btn.innerHTML='<i class="ti ti-loader" style="animation:spin .6s linear infinite"></i> Saving…';
+  await new Promise(r=>setTimeout(r,400));
+  ss(SK.s,s);btn.disabled=false;btn.innerHTML=orig;
+  const lsEl=$('settings-last-saved');
+  if(lsEl)lsEl.textContent=(lang==='ar'?'آخر حفظ: ':'Last saved: ')+new Date().toLocaleTimeString();
+  toast(lang==='ar'?'تم حفظ الإعدادات ✓':'Settings saved ✓','ok');
+}
+function resetSettings(){ss(SK.s,null);populateSettingsForm();toast(lang==='ar'?'تمت إعادة الضبط':'Reset to defaults','')}
+
+/* ═══════════════════ MODAL ENGINE ═══════════════════ */
+function showModal({title,titleAr,wide,body,actions}){
+  closeModal();
+  const area=$('modal-area');
+  const div=document.createElement('div');
+  div.id='active-modal';
+  div.className='modal-backdrop';
+  div.innerHTML=`<div class="modal${wide?' wide':''}">
+    <div class="modal-hd">
+      <div><div class="modal-title">${sanitise(title)}</div>${titleAr?`<div class="modal-ar">${sanitise(titleAr)}</div>`:''}</div>
+      <button class="modal-close" onclick="closeModal()" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body" id="modal-body-inner"></div>
+    <div class="modal-ft" id="modal-ft"></div>
+  </div>`;
+  area.appendChild(div);
+  div.addEventListener('click',e=>{if(e.target===div)closeModal()});
+  // render body
+  const bodyEl=$('modal-body-inner');
+  if(bodyEl)bodyEl.innerHTML=body();
+  // render actions
+  const ftEl=$('modal-ft');
+  if(ftEl&&actions&&actions.length){
+    ftEl.innerHTML=`<button class="btn" onclick="closeModal()"><i class="ti ti-x"></i>${lang==='ar'?'إغلاق':'Close'}</button>`
+      +actions.map(a=>`<button class="${a.cls}" onclick="${typeof a.fn==='string'?a.fn:'('+a.fn+')()'}">${sanitise(a.label)}</button>`).join('');
+  } else if(ftEl){
+    ftEl.innerHTML=`<button class="btn" onclick="closeModal()"><i class="ti ti-x"></i>${lang==='ar'?'إغلاق':'Close'}</button>`;
+  }
+}
+function closeModal(){const m=$('active-modal');if(m)m.remove()}
+
+/* ═══════════════════ LANGUAGE ═══════════════════ */
+const LANG_MAP={
+  'sb-greet':['Welcome, Ahmed','مرحباً، أحمد'],
+  'sb-main-lbl':['Main','الرئيسية'],'sb-tools-lbl':['Tools','الأدوات'],
+  'sbl-dash':['Dashboard','لوحة التحكم'],'sbl-quot':['Quotations','العروض'],
+  'sbl-inv':['Invoices','الفواتير'],'sbl-cli':['Clients','العملاء'],
+  'sbl-rep':['Reports','التقارير'],'sbl-onb':['Get started','ابدأ الآن'],'sbl-set':['Settings','الإعدادات'],
+  'btn-nq':['New quotation','عرض جديد'],'btn-nq2':['New','جديد'],
+  'lbl-rec':['Recent quotations','العروض الأخيرة'],'lbl-qa':['Quick actions','إجراءات سريعة'],
+  'lbl-pf':['Performance','الأداء'],'lbl-su':['Your setup','إعداد حسابك'],
+  'qa1':['New quotation','عرض أسعار جديد'],'qa2':['Add client','إضافة عميل'],'qa3':['Onboarding guide','دليل البدء'],
+  'btn-cs':['Continue setup','متابعة الإعداد'],'btn-back':['Back','رجوع'],
+  'btn-save':['Save settings','حفظ الإعدادات'],'btn-reset':['Reset to defaults','إعادة الضبط'],
+  'onb-cl-title':['Setup checklist','قائمة الإعداد'],'quot-list-title':['All quotations','جميع العروض'],
+  'dash-h':['Good morning, Ahmed','صباح الخير، أحمد'],'btn-addc':['Add','إضافة'],
+};
+function setLang(l){
+  lang=l;const isAr=l==='ar';
+  const app=$('app');
+  app.classList.toggle('rtl',isAr);app.setAttribute('lang',l);app.setAttribute('dir',isAr?'rtl':'ltr');
+  $('lt-en').classList.toggle('on',!isAr);$('lt-ar').classList.toggle('on',isAr);
+  $('lt-en').setAttribute('aria-pressed',!isAr);$('lt-ar').setAttribute('aria-pressed',isAr);
+  Object.entries(LANG_MAP).forEach(([id,[en,ar]])=>{const el=$(id);if(el)el.textContent=isAr?ar:en});
+  const lr=$('aria-live');if(lr){lr.textContent='';setTimeout(()=>{lr.textContent=isAr?'تم تغيير لغة الواجهة إلى العربية':'Interface language switched to English'},50)}
+  refreshDashboard();buildQuotFilters();filterQuots(quotFilter);
+  renderClients();renderClientMetrics();renderMiniCL();renderFullCL();updateSetupPct();
+  renderOnboarding();populateSettingsForm();renderInvoices();renderReports();
+}
+
+/* ═══════════════════ NAVIGATION ═══════════════════ */
+function nav(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  const scr=$('scr-'+id);if(scr)scr.classList.add('on');
+  document.querySelectorAll('.sb-item').forEach(b=>{b.classList.remove('on');b.removeAttribute('aria-current')});
+  const sbi=$('sbi-'+id);if(sbi){sbi.classList.add('on');sbi.setAttribute('aria-current','page')}
+  if(id==='quotations'){buildQuotFilters();filterQuots(quotFilter)}
+  if(id==='clients'){renderClients();renderClientMetrics();filterClients('')}
+  if(id==='invoices')renderInvoices();
+  if(id==='reports')renderReports();
+  if(id==='onboarding'){renderOnboarding();renderFullCL()}
+  if(id==='settings')populateSettingsForm();
+  if(id==='dashboard')refreshDashboard();
+  $('main-content')?.scrollTo(0,0);
+}
+
+/* ═══════════════════ TOAST ═══════════════════ */
+function toast(msg,type){
+  const area=$('toast-area');
+  const d=document.createElement('div');
+  d.className='toast'+(type?' '+type:'');
+  d.setAttribute('role','status');
+  const icon=document.createElement('i');
+  icon.className=`ti ${type==='ok'?'ti-check':'ti-info-circle'}`;
+  icon.setAttribute('aria-hidden','true');icon.style.fontSize='15px';
+  const span=document.createElement('span');span.className='toast-txt';span.textContent=msg;
+  const cb=document.createElement('button');cb.className='toast-close';cb.setAttribute('aria-label','Dismiss');
+  cb.textContent='×';cb.onclick=()=>{d.classList.add('removing');setTimeout(()=>d.remove(),200)};
+  d.appendChild(icon);d.appendChild(span);d.appendChild(cb);
+  area.prepend(d);
+  setTimeout(()=>{d.classList.add('removing');setTimeout(()=>d.remove(),200)},4000);
+}
+
+/* ═══════════════════ INIT ═══════════════════ */
+initData();
+refreshDashboard();
+buildQuotFilters();filterQuots('all');
+renderClients();renderClientMetrics();
+renderMiniCL();renderFullCL();updateSetupPct();
+renderOnboarding();populateSettingsForm();
+</script>
+</body>
+</html>
